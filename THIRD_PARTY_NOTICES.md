@@ -1,3 +1,12 @@
+# Notices de logiciels tiers
+
+Ce projet est construit à partir du squelette d'application Laravel for Rust
+(https://github.com/laravel/rust, version v0.4.0), distribué sous licence MIT.
+La notice de copyright et de licence d'origine est reproduite ci-dessous.
+
+## Laravel for Rust — squelette d'application
+
+```text
 The MIT License (MIT)
 
 Copyright (c) Laravel Holdings Inc.
@@ -19,4 +28,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
+```
