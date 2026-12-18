@@ -1,0 +1,150 @@
+# Schéma PostgreSQL & Règles Multi-Tenant — SaaS Bar-Restaurant (Laravel Rust)
+
+Ce document est la **source de vérité unique** pour les noms de tables, colonnes, relations, types (`enum`) et règles d'isolation des données. Tous les agents travaillant en parallèle doivent respecter exactement ces identifiants.
+
+---
+
+## 1. Conventions Générales PostgreSQL & Laravel Rust
+- **Identifiants primaires :** `BIGINT GENERATED ALWAYS AS IDENTITY` (ou `UUID` si configuré par défaut dans `laravel-rust`, à uniformiser dès la Phase 1).
+- **Montants financiers :** Toujours stockés en **entiers (`BIGINT`)** représentant directement les **FCFA (XAF)** (pas de centimes, aucun type `FLOAT`).
+- **Dates & Heures :** `TIMESTAMPTZ` (UTC en base, formatage local côté frontend).
+- **Migrations :** Strictement *forward-only* selon les conventions `database-and-models` de Laravel Rust.
+- **Isolation Multi-Tenant :**
+  - Toute table métier **DOIT** contenir `organization_id` (et `establishment_id` dès que la donnée appartient à un bar précis).
+  - Chaque requête métier doit être scopée par `organization_id` / `establishment_id` et protégée par une `#[policy]`.
+- **Immuabilité Anti-Coulage :** Les tables `audit_logs`, `platform_audit_logs` et `stock_movements` sont en **ajout uniquement (append-only)** : aucune route `UPDATE` ou `DELETE` autorisée.
+
+---
+
+## 2. Tables Plateforme (Espace Super Admin `/admin`)
+
+### `organizations`
+- `id`, `name`, `owner_name`, `phone`, `email`
+- `status` : `enum('trial', 'active', 'grace_period', 'read_only', 'suspended')`
+- `max_establishments` : `INTEGER` (hérité du plan ou surchargé par le Super Admin)
+- `created_at`, `updated_at`
+
+### `plans`
+- `id`, `name` (ex. Solo, Multi-Bars, Groupe), `slug`
+- `price_monthly_xaf` : `BIGINT`
+- `price_yearly_xaf` : `BIGINT`
+- `max_establishments` : `INTEGER`
+- `is_active` : `BOOLEAN`
+- `created_at`, `updated_at`
+
+### `subscriptions`
+- `id`, `organization_id` (FK), `plan_id` (FK)
+- `billing_cycle` : `enum('monthly', 'yearly')`
+- `starts_at` : `TIMESTAMPTZ`
+- `ends_at` : `TIMESTAMPTZ`
+- `grace_ends_at` : `TIMESTAMPTZ` (`ends_at + 3 jours`)
+- `status` : `enum('active', 'grace_period', 'expired', 'cancelled')`
+- `created_at`, `updated_at`
+
+### `subscription_payments`
+- `id`, `organization_id` (FK), `subscription_id` (FK)
+- `amount_xaf` : `BIGINT`
+- `payment_method` : `enum('airtel_money', 'moov_money', 'cash', 'bank_transfer')`
+- `reference` : `TEXT` (numéro de transaction)
+- `validated_by_admin_id` : `FK -> users.id`
+- `paid_at` : `TIMESTAMPTZ`, `created_at`
+
+### `promo_codes`
+- `id`, `code` (UNIQUE), `discount_percent` (`INTEGER`, nullable), `free_months` (`INTEGER`, nullable)
+- `max_uses`, `current_uses`, `expires_at`, `is_active`
+
+### `platform_audit_logs` *(Append-only)*
+- `id`, `admin_id` (FK), `organization_id` (FK, nullable), `action`, `payload` (`JSONB`), `created_at`
+
+---
+
+## 3. Tables Métiers (Multi-Établissements)
+
+### `establishments`
+- `id`, `organization_id` (FK)
+- `name`, `city`, `address`, `phone`
+- `currency` : `TEXT DEFAULT 'XAF'`
+- `is_active` : `BOOLEAN DEFAULT true`
+- `created_at`, `updated_at`
+
+### `users`
+- `id`, `organization_id` (FK, nullable uniquement pour `super_admin`), `establishment_id` (FK, nullable pour `super_admin` et `owner`)
+- `name`, `email` (UNIQUE), `phone`, `password_hash`
+- `pin_hash` : `TEXT` (code PIN 4 à 6 chiffres pour bascule rapide en caisse et validation Gérant)
+- `role` : `enum('super_admin', 'owner', 'manager', 'cashier', 'server', 'bar', 'kitchen')`
+- `is_active` : `BOOLEAN DEFAULT true`
+- `created_at`, `updated_at`
+
+### `shifts` (Sessions de caisse & Clôture à l'aveugle)
+- `id`, `organization_id` (FK), `establishment_id` (FK), `user_id` (FK)
+- `status` : `enum('open', 'closed')`
+- `opening_float_xaf` : `BIGINT` (fond de caisse initial)
+- `declared_cash_xaf` : `BIGINT` (saisi à l'aveugle par le caissier)
+- `declared_mobile_money_xaf` : `BIGINT`
+- `declared_card_xaf` : `BIGINT`
+- `expected_cash_xaf` : `BIGINT` (calculé côté serveur à la clôture)
+- `expected_mobile_money_xaf` : `BIGINT`
+- `expected_card_xaf` : `BIGINT`
+- `discrepancy_xaf` : `BIGINT` (`declared_total - expected_total`)
+- `opened_at`, `closed_at`
+
+### `tables`
+- `id`, `organization_id` (FK), `establishment_id` (FK)
+- `name` (ex. Table 1, VIP 2), `zone` (Salle, Terrasse, VIP), `capacity`
+- `status` : `enum('free', 'occupied', 'bill_requested')`
+
+### `categories` & `products`
+- `categories` : `id`, `organization_id`, `establishment_id`, `name`, `sort_order`
+- `products` :
+  - `id`, `organization_id`, `establishment_id`, `category_id` (FK)
+  - `name`, `sku`
+  - `sale_price_xaf` : `BIGINT`, `cost_price_xaf` : `BIGINT`
+  - `destination` : `enum('bar', 'kitchen', 'none')`
+  - `stock_unit` : `TEXT` (bouteille, verre, plat), `pack_size` : `INTEGER` (ex. 12 ou 24 pour un casier)
+  - `stock_quantity` : `NUMERIC(10, 2)`, `alert_threshold` : `NUMERIC(10, 2)`
+  - `is_active` : `BOOLEAN DEFAULT true`
+
+### `orders` & `order_items`
+- `orders` :
+  - `id`, `organization_id`, `establishment_id`, `shift_id` (FK), `table_id` (FK, nullable pour comptoir), `server_id` (FK -> `users.id`)
+  - `order_number` : `TEXT` (numéro journalier lisible)
+  - `status` : `enum('open', 'sent', 'ready', 'served', 'paid', 'cancelled')`
+  - `subtotal_xaf`, `discount_xaf`, `total_xaf` : `BIGINT`
+  - `offline_client_id` : `UUID` (clé d'idempotence pour la synchronisation hors-ligne)
+  - `created_at`, `updated_at`
+- `order_items` :
+  - `id`, `order_id` (FK), `product_id` (FK)
+  - `quantity` : `INTEGER`, `unit_price_xaf` : `BIGINT`, `total_xaf` : `BIGINT`
+  - `prep_status` : `enum('pending', 'preparing', 'ready', 'served', 'cancelled')`
+  - `cancelled_by_user_id` (FK, nullable), `approved_by_manager_id` (FK, nullable), `cancellation_reason` (`TEXT`, nullable)
+
+### `payments` *(Enregistrement uniquement — aucun paiement en ligne client)*
+- `id`, `organization_id`, `establishment_id`, `order_id` (FK), `shift_id` (FK), `recorded_by_user_id` (FK)
+- `method` : `enum('cash', 'airtel_money', 'moov_money', 'card', 'tab')`
+- `amount_xaf` : `BIGINT` *(plusieurs lignes possibles par commande pour le paiement mixte)*
+- `reference` : `TEXT` (nullable)
+- `created_at`
+
+### `stock_movements` *(Append-only)*
+- `id`, `organization_id`, `establishment_id`, `product_id` (FK), `user_id` (FK)
+- `type` : `enum('purchase', 'sale', 'loss', 'inventory_adjustment', 'cancellation_restock')`
+- `quantity_delta` : `NUMERIC(10, 2)` (positif ou négatif)
+- `reason` : `TEXT`, `created_at`
+
+### `customer_tabs` & `tab_transactions` (Ardoises)
+- `customer_tabs` : `id`, `organization_id`, `establishment_id`, `customer_name`, `phone`, `credit_limit_xaf` (`BIGINT`), `current_balance_xaf` (`BIGINT`), `is_active`
+- `tab_transactions` : `id`, `customer_tab_id` (FK), `order_id` (FK, nullable), `type` (`enum('charge', 'repayment')`), `amount_xaf` (`BIGINT`), `payment_method` (nullable), `recorded_by_user_id` (FK), `created_at`
+
+### `audit_logs` *(Append-only — Anti-Coulage)*
+- `id`, `organization_id` (FK), `establishment_id` (FK), `user_id` (FK), `approved_by_user_id` (FK, nullable)
+- `action` : `TEXT` (ex. `order_item.cancelled`, `order.discounted`, `shift.discrepancy`, `tab.limit_override`)
+- `entity_type`, `entity_id`, `amount_xaf` (`BIGINT`, nullable)
+- `before_data` (`JSONB`), `after_data` (`JSONB`), `reason` (`TEXT`)
+- `created_at`
+
+---
+
+## 4. Règles d'Intégrité Critiques
+1. **Lecture seule automatique :** Si `organizations.status = 'read_only'`, un middleware bloque toutes les mutations (`POST`, `PUT`, `PATCH`, `DELETE`) sur les tables métiers, tout en autorisant la consultation des bilans et l'accès à la page d'abonnement.
+2. **Idempotence hors-ligne :** La colonne `orders.offline_client_id` possède une contrainte `UNIQUE` par établissement pour éviter tout doublon lors d'une resynchronisation réseau.
+3. **Validation PIN :** Toute annulation d'un `order_item` dont `prep_status != 'pending'` exige un `approved_by_manager_id` valide (rôle `manager` ou `owner`) et crée automatiquement une entrée dans `audit_logs`.
