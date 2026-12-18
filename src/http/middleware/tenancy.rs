@@ -1,6 +1,8 @@
 use laravel::auth::Auth;
 use laravel::http::{Method, Next, Request, Response, middleware};
+use laravel::prelude::*;
 
+use crate::http::handlers::subscription;
 use crate::models::{Organization, User};
 
 /// Lets through only active staff accounts that belong to an organization.
@@ -24,11 +26,16 @@ pub async fn ensure_organization_access(auth: Auth<User>, request: Request, next
     };
     let organization = Organization::find_or_fail(organization_id).await?;
 
+    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
+
     if organization.is_suspended() {
+        // A page visit lands on the subscription page, which explains the suspension.
+        if reads && !request.wants_json() {
+            return Ok(redirect!(subscription::show).into_response());
+        }
         laravel::abort!(403, "Ce compte est suspendu. Contactez Digital Green.");
     }
 
-    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
     if !reads && !organization.accepts_writes() {
         laravel::abort!(403, "Votre abonnement a expiré : le compte est en lecture seule.");
     }

@@ -21,7 +21,8 @@ et la contrainte `users_pin_hash_check` refuse une valeur qui n'a pas la forme d
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.
-2. `ensure_organization_access` : une organisation `suspended` n'accède à rien, une organisation
+2. `ensure_organization_access` : une organisation `suspended` n'accède à rien (une page visitée
+   redirige vers `/subscription`, toute autre requête reçoit `403`), une organisation
    `read_only` peut lire mais pas écrire. La page `/subscription` et la déconnexion
    (`DELETE /session`) restent hors de ce middleware.
 3. Les listes passent par les scopes `Establishment::visible_to` et `User::visible_to`.
