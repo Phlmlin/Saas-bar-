@@ -95,7 +95,10 @@ qui poserait le scope lui-même n'obtient rien.
 
 Le garde de session cherche l'utilisateur avant que le contexte existe : `TenantUsers` passe par
 les fonctions `SECURITY DEFINER` `auth_user_by_id`, `auth_user_for_login` et
-`auth_set_remember_token`, exécutables par le seul rôle applicatif.
+`auth_set_remember_token`. Elles fixent `search_path = public, pg_temp`, sont retirées à `PUBLIC`
+et exécutables par le seul rôle applicatif. Les deux recherches renvoient la liste explicite des
+colonnes de `User`, sans `pin_hash` (toujours `NULL`) : une colonne ajoutée plus tard à `users` ne
+sort pas par elles. Une vérification de PIN relit donc le hachage en base.
 
 Les jobs et commandes qui touchent aux tables de tenant passent par `actions::tenancy::as_user`.
 Une tâche planifiée qui changera `organizations.status` (expiration des abonnements) devra passer

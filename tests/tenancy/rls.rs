@@ -2,9 +2,11 @@
 //! run as the runtime role, so only row level security stands between the tenants.
 
 use app::actions::tenancy;
-use app::models::{Role, User};
+use app::models::{Role, TenantUsers, User};
 use app::testing::as_owner;
+use laravel::auth::UserProvider;
 use laravel::db::{self, col};
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{establishment_of, plan, staff, super_admin, tenant};
@@ -299,4 +301,57 @@ async fn refused(query: db::Query<'_>) -> bool {
     db::transaction(async |_| query.statement().await.map(|_| ()))
         .await
         .is_err()
+}
+
+#[laravel::test]
+async fn the_login_lookups_never_return_the_pin(_app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let cashier = staff(&a.establishment, Role::Cashier).await?;
+    as_owner(async || {
+        let mut cashier = User::find_or_fail(cashier.id).await?;
+        update!(cashier { pin_hash: "4821" }).await?;
+        Ok(())
+    })
+    .await?;
+
+    let found = TenantUsers.find(&cashier.id).await?.expect("the session user");
+    assert!(found.pin_hash.is_none());
+    let found = TenantUsers
+        .find_for_login(&cashier.email)
+        .await?
+        .expect("the login user");
+    assert!(found.pin_hash.is_none());
+    assert_eq!(found.id, cashier.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_security_definer_functions_are_locked_down(_app: Application) -> laravel::Result<()> {
+    let functions = db::query!(
+        "SELECT p.proname,
+            p.proconfig @> ARRAY['search_path=public, pg_temp'] AS pinned,
+            EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee = 0) AS public_execute,
+            (
+                SELECT string_agg(r.rolname, ',') FROM aclexplode(p.proacl) a JOIN pg_roles r ON r.oid = a.grantee
+                WHERE a.privilege_type = 'EXECUTE' AND r.oid <> p.proowner
+            ) AS grantees
+        FROM pg_proc p
+        WHERE p.proname IN ('auth_user_by_id', 'auth_user_for_login', 'auth_set_remember_token')"
+    )
+    .select()
+    .await?;
+
+    assert_eq!(functions.len(), 3);
+    for function in functions {
+        let name: String = function.try_get("proname")?;
+        assert!(function.try_get::<bool>("pinned")?, "{name} has no fixed search_path");
+        assert!(
+            !function.try_get::<bool>("public_execute")?,
+            "{name} is executable by PUBLIC"
+        );
+        assert_eq!(function.try_get::<String>("grantees")?, "saas_bar_app", "{name}");
+    }
+
+    Ok(())
 }

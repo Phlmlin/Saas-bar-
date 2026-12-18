@@ -43,6 +43,8 @@ pub struct User {
     #[serde(skip)]
     #[auth(password)]
     pub password_hash: PasswordHash,
+    /// Always `None` on the logged-in user: [`TenantUsers`] doesn't load it. Read it fresh to check
+    /// a PIN.
     #[serde(skip)]
     pub pin_hash: Option<PasswordHash>,
     pub role: Role,

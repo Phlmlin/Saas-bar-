@@ -53,15 +53,35 @@ const STATEMENTS: &[&str] = &[
                     WHERE id = app_user_id() AND role = 'super_admin' AND is_active
                 )
         $$",
-    // The session guard looks the user up before any context exists.
-    "CREATE FUNCTION auth_user_by_id(user_id bigint) RETURNS SETOF users
+    // The session guard looks the user up before any context exists. These functions return only
+    // the columns of `User`, and never the PIN hash, which no login needs: a column added to
+    // `users` later doesn't leak through them.
+    "CREATE FUNCTION auth_user_by_id(user_id bigint)
+        RETURNS TABLE (
+            id bigint, organization_id bigint, establishment_id bigint, name varchar, email varchar,
+            phone varchar, password_hash varchar, pin_hash text, role varchar, is_active boolean,
+            remember_token varchar, created_at timestamptz, updated_at timestamptz
+        )
         LANGUAGE sql STABLE SECURITY DEFINER
         SET search_path = public, pg_temp
-        AS $$ SELECT * FROM users WHERE id = user_id $$",
-    "CREATE FUNCTION auth_user_for_login(login text) RETURNS SETOF users
+        AS $$
+            SELECT id, organization_id, establishment_id, name, email, phone, password_hash,
+                NULL::text, role, is_active, remember_token, created_at, updated_at
+            FROM users WHERE id = user_id
+        $$",
+    "CREATE FUNCTION auth_user_for_login(login text)
+        RETURNS TABLE (
+            id bigint, organization_id bigint, establishment_id bigint, name varchar, email varchar,
+            phone varchar, password_hash varchar, pin_hash text, role varchar, is_active boolean,
+            remember_token varchar, created_at timestamptz, updated_at timestamptz
+        )
         LANGUAGE sql STABLE SECURITY DEFINER
         SET search_path = public, pg_temp
-        AS $$ SELECT * FROM users WHERE email = login LIMIT 1 $$",
+        AS $$
+            SELECT id, organization_id, establishment_id, name, email, phone, password_hash,
+                NULL::text, role, is_active, remember_token, created_at, updated_at
+            FROM users WHERE email = login LIMIT 1
+        $$",
     "CREATE FUNCTION auth_set_remember_token(user_id bigint, token text) RETURNS void
         LANGUAGE sql SECURITY DEFINER
         SET search_path = public, pg_temp
