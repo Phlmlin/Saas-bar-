@@ -57,19 +57,73 @@ La fonction `reject_append_only_change()` refuse `UPDATE`, `DELETE` et `TRUNCATE
 `platform_audit_logs` l'utilise déjà. `audit_logs` (phase 4) et `stock_movements` (phase 2)
 devront poser les mêmes triggers dans leur migration.
 
-## RLS PostgreSQL (à faire avant la mise en production)
+## RLS PostgreSQL
 
-La RLS est reportée à une PR dédiée. Le pool de connexions de Laravel for Rust 0.4 réutilise les
-connexions d'une requête à l'autre : la variable de tenant ne peut donc être posée qu'avec
-`set_config('app.organization_id', ..., true)` dans une transaction propre à chaque requête.
-Étapes prévues :
+La base refuse elle-même l'accès inter-tenant, même si une requête oublie son filtre.
 
-- un rôle PostgreSQL applicatif dédié, non superuser et non propriétaire des tables, avec
-  `ALTER TABLE ... FORCE ROW LEVEL SECURITY` ;
-- un middleware qui ouvre `db::transaction` autour de la requête et pose `app.organization_id`
-  (et `app.establishment_id`) à partir de l'utilisateur connecté ;
-- des politiques `USING (organization_id = current_setting('app.organization_id')::bigint)` ;
-- un contournement explicite pour les migrations, les files d'attente et `/admin`.
+### Deux rôles, deux connexions
 
-Toutes les lectures métier passent déjà par `visible_to` et les policies, sans requête SQL brute,
-ce qui permet d'ajouter la RLS sans toucher aux handlers.
+`database/postgres/roles.sql` (à exécuter une fois par cluster avec un superuser) crée :
+
+| Rôle | Connexion | Usage |
+| --- | --- | --- |
+| `saas_bar_owner` | `migrator` (`DB_MIGRATION_URL`) | possède les tables, exécute migrations et seeders, crée les bases de test |
+| `saas_bar_app` | `postgres` (`DATABASE_URL`) | sert les requêtes : ni superuser, ni `BYPASSRLS`, propriétaire de rien |
+
+La RLS est activée sans `FORCE` : elle ne s'applique pas au propriétaire, ce qui laisse les
+migrations de données et les fonctions `SECURITY DEFINER` voir toutes les lignes. L'isolation
+repose donc sur le fait que l'application ne se connecte jamais en propriétaire.
+`database/postgres/check_runtime_role.sql`, lancé par la CI avec `DATABASE_URL`, échoue si ce
+n'est pas le cas.
+
+`saas_bar_app` n'a que `SELECT` et `INSERT` sur `platform_audit_logs`, et seulement `SELECT` sur
+`migrations`. Les droits par défaut donnent le CRUD sur toute nouvelle table : une migration de
+table en ajout uniquement doit révoquer `UPDATE` et `DELETE`.
+
+### Contexte par requête
+
+Le middleware `tenant_context` (groupe `web`, avant Inertia) ouvre une transaction par requête
+et pose, avec `set_config(..., true)` (`actions::tenancy::set_context`), `app.user_id`,
+`app.organization_id` et `app.establishment_id` (personnel local seulement, vide pour un
+propriétaire). Les variables sont toujours toutes réécrites et disparaissent à la fin de la
+transaction : une connexion du pool ne transporte jamais le tenant d'une requête vers la suivante.
+Un compte désactivé n'a aucun contexte. Une réponse 5xx annule la transaction.
+
+`ensure_super_admin` ajoute `app.scope = 'platform'`, donc seulement sous `/admin`.
+`app_is_platform_admin()` vérifie en base que `app.user_id` est un super_admin actif : un tenant
+qui poserait le scope lui-même n'obtient rien.
+
+Le garde de session cherche l'utilisateur avant que le contexte existe : `TenantUsers` passe par
+les fonctions `SECURITY DEFINER` `auth_user_by_id`, `auth_user_for_login` et
+`auth_set_remember_token`. Elles fixent `search_path = public, pg_temp`, sont retirées à `PUBLIC`
+et exécutables par le seul rôle applicatif. Les deux recherches renvoient la liste explicite des
+colonnes de `User`, sans `pin_hash` (toujours `NULL`) : une colonne ajoutée plus tard à `users` ne
+sort pas par elles. Une vérification de PIN relit donc le hachage en base.
+
+Les jobs et commandes qui touchent aux tables de tenant passent par `actions::tenancy::as_user`.
+Une tâche planifiée qui changera `organizations.status` (expiration des abonnements) devra passer
+par une fonction `SECURITY DEFINER` dédiée, le trigger ci-dessous la refusant sinon.
+
+### Politiques
+
+| Table | Tenant | Plateforme (`/admin`) |
+| --- | --- | --- |
+| `organizations` | lit et modifie sa ligne ; le trigger `organizations_guard_billing` refuse tout changement de `status` ou `max_establishments` | tout |
+| `establishments` | son organisation, limitée à son site pour le personnel local | tout |
+| `users` | son organisation, limitée à son site pour le personnel local | lecture |
+| `subscriptions` | lecture | tout |
+| `subscription_payments` | lecture | lecture ; insertion seulement si `validated_by_admin_id = app.user_id` |
+| `platform_audit_logs` | rien | lecture ; insertion seulement si `admin_id = app.user_id` |
+| `plans` | lecture (tout le monde) | tout |
+| `promo_codes` | rien | tout |
+
+Limite : le rôle applicatif peut poser lui-même ses variables de session. La RLS protège contre un
+filtre oublié dans le code, pas contre une injection SQL.
+
+### Tests
+
+Chaque test tourne en `saas_bar_app` (`SET LOCAL ROLE` dans `app::testing::runtime_role`) : la
+suite entière vérifie donc que l'application fonctionne sous RLS. Les fixtures et les vérifications
+d'état passent par `app::testing::as_owner`. `tests/tenancy/rls.rs` vérifie par du SQL brut, sans
+filtre, que la base bloque les lectures et écritures inter-tenants, et qu'une table portant
+`organization_id` sans RLS fait échouer la CI.

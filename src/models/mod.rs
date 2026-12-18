@@ -16,4 +16,4 @@ pub use subscription::{
     BillingCycle, GRACE_PERIOD_DAYS, Subscription, SubscriptionFactory, SubscriptionPolicy, SubscriptionStatus,
 };
 pub use subscription_payment::{SubscriptionPayment, SubscriptionPaymentMethod};
-pub use user::{Role, User, UserFactory, UserPolicy};
+pub use user::{Role, TenantUsers, User, UserFactory, UserPolicy};

@@ -1,7 +1,8 @@
 use app::models::{OrganizationStatus, Role, User};
+use app::testing::as_owner;
 use laravel::testing::prelude::*;
 
-use crate::fixtures::{staff, tenant, tenant_with_status};
+use crate::fixtures::{staff, super_admin, tenant, tenant_with_status};
 
 #[laravel::test]
 async fn a_read_only_organization_keeps_reading_but_cannot_write(app: Application) -> laravel::Result<()> {
@@ -154,11 +155,14 @@ async fn organizations_in_trial_or_grace_period_keep_writing(app: Application) -
 #[laravel::test]
 async fn a_deactivated_account_is_locked_out(app: Application) -> laravel::Result<()> {
     let a = tenant().await?;
-    let former = User::factory()
-        .working_at(&a.establishment, Role::Server)
-        .inactive()
-        .create()
-        .await?;
+    let former = as_owner(async || {
+        User::factory()
+            .working_at(&a.establishment, Role::Server)
+            .inactive()
+            .create()
+            .await
+    })
+    .await?;
 
     app.get("/establishments").acting_as(&former).await.assert_forbidden();
     app.get("/subscription").acting_as(&former).await.assert_forbidden();
@@ -169,7 +173,7 @@ async fn a_deactivated_account_is_locked_out(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn the_super_admin_is_not_a_tenant_user(app: Application) -> laravel::Result<()> {
     tenant().await?;
-    let admin = User::factory().super_admin().create().await?;
+    let admin = super_admin().await?;
 
     app.get("/establishments").acting_as(&admin).await.assert_forbidden();
     app.get("/users").acting_as(&admin).await.assert_forbidden();

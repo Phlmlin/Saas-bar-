@@ -1,4 +1,5 @@
 use app::models::{Role, User};
+use app::testing::as_owner;
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{establishment_of, staff, tenant};
@@ -48,7 +49,7 @@ async fn an_owner_cannot_read_or_modify_another_tenants_staff(app: Application) 
         .await
         .assert_not_found();
 
-    let untouched = User::find_or_fail(cashier_b.id).await?;
+    let untouched = as_owner(async || User::find_or_fail(cashier_b.id).await).await?;
     assert_eq!(untouched.name, cashier_b.name);
     assert_eq!(untouched.role, Role::Cashier);
     assert_eq!(untouched.organization_id, Some(b.organization.id));
@@ -74,7 +75,7 @@ async fn an_owner_cannot_move_staff_into_another_tenants_establishment(app: Appl
         .await
         .assert_not_found();
 
-    let untouched = User::find_or_fail(cashier.id).await?;
+    let untouched = as_owner(async || User::find_or_fail(cashier.id).await).await?;
     assert_eq!(untouched.establishment_id, Some(a.establishment.id));
 
     Ok(())
@@ -97,7 +98,7 @@ async fn an_owner_promotes_and_moves_their_staff(app: Application) -> laravel::R
         .await
         .assert_redirect();
 
-    let updated = User::find_or_fail(cashier.id).await?;
+    let updated = as_owner(async || User::find_or_fail(cashier.id).await).await?;
     assert_eq!(updated.role, Role::Manager);
     assert_eq!(updated.establishment_id, Some(second_bar.id));
 
@@ -138,7 +139,10 @@ async fn a_manager_only_manages_field_staff_of_their_establishment(app: Applicat
         .json(edit("bar"))
         .await
         .assert_redirect();
-    assert_eq!(User::find_or_fail(server.id).await?.role, Role::Bar);
+    assert_eq!(
+        as_owner(async || User::find_or_fail(server.id).await).await?.role,
+        Role::Bar
+    );
 
     app.patch(format!("/users/{}", server.id))
         .acting_as(&manager)
@@ -157,7 +161,10 @@ async fn a_manager_only_manages_field_staff_of_their_establishment(app: Applicat
         .json(edit("cashier"))
         .await
         .assert_not_found();
-    assert_eq!(User::find_or_fail(a.owner.id).await?.role, Role::Owner);
+    assert_eq!(
+        as_owner(async || User::find_or_fail(a.owner.id).await).await?.role,
+        Role::Owner
+    );
 
     Ok(())
 }
@@ -190,7 +197,11 @@ async fn field_staff_only_see_their_own_account(app: Application) -> laravel::Re
         }))
         .await
         .assert_forbidden();
-    assert!(User::find_or_fail(colleague.id).await?.is_active);
+    assert!(
+        as_owner(async || User::find_or_fail(colleague.id).await)
+            .await?
+            .is_active
+    );
 
     Ok(())
 }

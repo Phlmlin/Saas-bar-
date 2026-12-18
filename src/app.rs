@@ -1,8 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
-use laravel::{Application, inertia, model};
+use laravel::{Application, inertia};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
-use crate::models::User;
+use crate::http::middleware::{HandleInertiaRequests, example_middleware, tenant_context};
+use crate::models::TenantUsers;
 use crate::routes;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -12,7 +12,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
-            auth.session::<model::Users<User>>();
+            auth.session::<TenantUsers>();
         })
         .with_routing(|routing, _| {
             routing
@@ -23,7 +23,8 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
+                web.append(tenant_context)
+                    .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });
         })
