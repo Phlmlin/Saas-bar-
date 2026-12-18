@@ -125,7 +125,8 @@ async fn a_suspended_organization_only_reaches_its_subscription_and_logout(app: 
         .await
         .assert_inertia()
         .component("Subscription/Show")
-        .equals("status", "suspended");
+        .equals("organization_status", "suspended")
+        .equals("status", json!(null));
 
     app.delete("/session")
         .acting_as(&a.owner)
