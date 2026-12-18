@@ -18,6 +18,42 @@ le même couple de colonnes et la même clé composite.
 `pin_hash` ne contient qu'un hachage bcrypt : le modèle hache toute valeur en clair à l'écriture,
 et la contrainte `users_pin_hash_check` refuse une valeur qui n'a pas la forme d'un hachage.
 
+## Établissements, équipe et codes PIN
+
+- **Plafond du forfait** : `actions::establishments::open` verrouille la ligne `organizations`
+  (`FOR UPDATE`) avant de compter les établissements, fermés compris, puis crée le site. Deux
+  ouvertures simultanées ne dépassent donc jamais `max_establishments`.
+- **Équipe** : le propriétaire crée tous les rôles locaux sur ses sites, le gérant seulement
+  `cashier`, `server`, `bar` et `kitchen` sur le sien. `owner` et `super_admin` ne se créent
+  jamais depuis l'application. Les e-mails sont uniques sur toute la plateforme alors que la RLS
+  cache les comptes des autres tenants : l'index unique tranche, dans un savepoint, et renvoie
+  un `422` sur `email`.
+- **PIN** (`PUT|DELETE /users/{user}/pin`, `UserPolicy::manage_pin`) : 4 à 6 chiffres, haché en
+  bcrypt, jamais renvoyé au navigateur (seulement `has_pin`). Le propriétaire gère le PIN de tout
+  le personnel local ; le gérant, le sien et celui du personnel de terrain de son site, jamais
+  celui d'un autre gérant ni du propriétaire ; le propriétaire et le gérant gèrent leur propre PIN.
+- **Vérification** : `actions::pin::verify(user_id, pin)` relit `pin_hash` en base, sous la RLS
+  de la requête, et refuse un compte inactif ou sans PIN. Aucune route ne l'utilise encore :
+  la limitation des essais et la journalisation des échecs viendront avec elle.
+
+## Catalogue
+
+Chaque établissement a son propre catalogue et ses propres prix : `categories` et `products`
+portent `organization_id` et `establishment_id`. Clés et contraintes :
+
+- `categories` : FK composite vers `establishments (id, organization_id)`,
+  `UNIQUE (id, establishment_id, organization_id)` et nom unique par établissement ;
+- `products` : FK composite `(category_id, establishment_id, organization_id)` vers `categories`,
+  si bien qu'un produit ne peut pas rejoindre la catégorie d'un autre site, et
+  `UNIQUE (id, establishment_id, organization_id)` pour les futures commandes et mouvements de
+  stock ;
+- `sku` normalisé (espaces retirés, majuscules, vide devient `NULL`) et unique par établissement
+  (index partiel) ;
+- prix et coût `>= 0` en FCFA entiers, `pack_size >= 1`, `alert_threshold >= 0`.
+
+`stock_quantity` n'est modifié par aucun formulaire : seuls les mouvements de stock le feront.
+`/catalog` ouvre le catalogue du site choisi, ou demande au propriétaire d'en choisir un.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.
@@ -116,6 +152,7 @@ par une fonction `SECURITY DEFINER` dédiée, le trigger ci-dessous la refusant 
 | `platform_audit_logs` | rien | lecture ; insertion seulement si `admin_id = app.user_id` |
 | `plans` | lecture (tout le monde) | tout |
 | `promo_codes` | rien | tout |
+| `categories`, `products` | son organisation, limitée à son site pour le personnel local | rien |
 
 Limite : le rôle applicatif peut poser lui-même ses variables de session. La RLS protège contre un
 filtre oublié dans le code, pas contre une injection SQL.

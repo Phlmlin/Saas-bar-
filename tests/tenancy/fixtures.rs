@@ -1,7 +1,7 @@
 //! Fixtures are written as the table owner: tests run as the runtime role, which row level
 //! security would stop from creating another tenant's rows.
 
-use app::models::{Establishment, Organization, OrganizationStatus, Plan, Role, User};
+use app::models::{Category, Destination, Establishment, Organization, OrganizationStatus, Plan, Product, Role, User};
 use app::testing::as_owner;
 use laravel::model::create;
 
@@ -55,4 +55,32 @@ pub async fn super_admin() -> laravel::Result<User> {
 
 pub async fn plan() -> laravel::Result<Plan> {
     as_owner(async || Plan::factory().create().await).await
+}
+
+pub async fn category(establishment: &Establishment, name: &str) -> laravel::Result<Category> {
+    as_owner(async || {
+        create!(Category {
+            organization_id: establishment.organization_id,
+            establishment_id: establishment.id,
+            name,
+        })
+        .await
+    })
+    .await
+}
+
+pub async fn product(category: &Category, name: &str) -> laravel::Result<Product> {
+    as_owner(async || {
+        create!(Product {
+            organization_id: category.organization_id,
+            establishment_id: category.establishment_id,
+            category_id: category.id,
+            name,
+            sale_price_xaf: 1_500_i64,
+            destination: Destination::Bar,
+            stock_unit: "bouteille",
+        })
+        .await
+    })
+    .await
 }

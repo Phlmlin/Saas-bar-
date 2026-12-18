@@ -10,8 +10,24 @@ BEGIN
         RAISE EXCEPTION 'Le rôle % possède des tables : la RLS ne s''applique pas au propriétaire', current_user;
     END IF;
 
+    -- Le rôle d'exécution reçoit par défaut les droits sur toute nouvelle table : une table de
+    -- tenant oubliée par la RLS serait lisible par tous.
+    IF EXISTS (
+        SELECT FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'r'
+            AND EXISTS (
+                SELECT FROM pg_attribute a
+                WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped
+            )
+            AND (NOT c.relrowsecurity OR NOT EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid))
+    ) THEN
+        RAISE EXCEPTION 'Une table portant organization_id n''a pas de RLS active avec une politique';
+    END IF;
+
     IF (SELECT count(*) FROM organizations) + (SELECT count(*) FROM establishments)
-        + (SELECT count(*) FROM users) + (SELECT count(*) FROM subscription_payments) > 0 THEN
+        + (SELECT count(*) FROM users) + (SELECT count(*) FROM subscription_payments)
+        + (SELECT count(*) FROM categories) + (SELECT count(*) FROM products) > 0 THEN
         RAISE EXCEPTION 'Des lignes de tenant sont visibles sans contexte';
     END IF;
 

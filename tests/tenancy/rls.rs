@@ -9,7 +9,7 @@ use laravel::db::{self, col};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
-use crate::fixtures::{establishment_of, plan, staff, super_admin, tenant};
+use crate::fixtures::{category, establishment_of, plan, product, staff, super_admin, tenant};
 
 #[laravel::test]
 async fn tests_run_as_the_restricted_runtime_role(_app: Application) -> laravel::Result<()> {
@@ -70,6 +70,8 @@ async fn without_a_context_no_tenant_row_is_visible(_app: Application) -> larave
         "users",
         "subscriptions",
         "subscription_payments",
+        "categories",
+        "products",
     ] {
         assert_eq!(count(table).await?, 0, "{table}");
     }
@@ -352,6 +354,44 @@ async fn the_security_definer_functions_are_locked_down(_app: Application) -> la
         );
         assert_eq!(function.try_get::<String>("grantees")?, "saas_bar_app", "{name}");
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_catalog_stays_inside_its_tenant_and_site(_app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let b = tenant().await?;
+    let sister_site = establishment_of(&a.organization).await?;
+    let a_beers = category(&a.establishment, "Bières").await?;
+    let a_product = product(&a_beers, "Régab").await?;
+    let sister_beers = category(&sister_site, "Bières").await?;
+    let sister_product = product(&sister_beers, "Castel").await?;
+    let b_beers = category(&b.establishment, "Bières").await?;
+    let b_product = product(&b_beers, "Flag").await?;
+    let manager = staff(&a.establishment, Role::Manager).await?;
+
+    tenancy::set_context(Some(&a.owner)).await?;
+    assert_eq!(ids("categories").await?, [a_beers.id, sister_beers.id]);
+    assert_eq!(ids("products").await?, [a_product.id, sister_product.id]);
+
+    tenancy::set_context(Some(&manager)).await?;
+    assert_eq!(ids("categories").await?, [a_beers.id]);
+    assert_eq!(ids("products").await?, [a_product.id]);
+
+    let (b_product_id, b_organization, b_establishment, b_category) =
+        (b_product.id, b.organization.id, b.establishment.id, b_beers.id);
+    let repriced = db::query!("UPDATE products SET sale_price_xaf = 1 WHERE id = {b_product_id}")
+        .update()
+        .await?;
+    assert_eq!(repriced, 0);
+    assert!(
+        refused(db::query!(
+            "INSERT INTO products (organization_id, establishment_id, category_id, name, sale_price_xaf, destination, stock_unit)
+            VALUES ({b_organization}, {b_establishment}, {b_category}, 'Infiltré', 1, 'bar', 'bouteille')"
+        ))
+        .await
+    );
 
     Ok(())
 }

@@ -2,7 +2,7 @@ use laravel::config::app::Environment;
 use laravel::db::seeder;
 use laravel::model::create;
 
-use crate::models::{Establishment, Organization, OrganizationStatus, Role, User};
+use crate::models::{Category, Destination, Establishment, Organization, OrganizationStatus, Product, Role, User};
 
 /// Demo accounts for local development; every password is `password`.
 #[seeder(default, without_events)]
@@ -53,6 +53,61 @@ pub async fn database() -> laravel::Result<()> {
         email: "cashier@example.com",
     })
     .await?;
+
+    demo_catalog(&maquis).await
+}
+
+/// A few products of a typical maquis, with whole FCFA prices.
+async fn demo_catalog(establishment: &Establishment) -> laravel::Result<()> {
+    let sections = [
+        (
+            "Bières",
+            Destination::Bar,
+            "bouteille",
+            &[
+                ("Régab 65 cl", 1_000_i64, 650_i64, 12),
+                ("Castel 65 cl", 1_000, 650, 12),
+                ("33 Export", 1_200, 800, 24),
+            ][..],
+        ),
+        (
+            "Boissons sans alcool",
+            Destination::Bar,
+            "bouteille",
+            &[("Coca-Cola 33 cl", 700, 400, 24), ("Eau minérale 1,5 l", 600, 300, 6)][..],
+        ),
+        (
+            "Grillades",
+            Destination::Kitchen,
+            "plat",
+            &[("Poulet braisé", 4_500, 2_500, 1), ("Poisson braisé", 6_000, 3_500, 1)][..],
+        ),
+    ];
+
+    for (sort_order, (name, destination, stock_unit, products)) in (1_i32..).zip(sections) {
+        let category = create!(Category {
+            organization_id: establishment.organization_id,
+            establishment_id: establishment.id,
+            name,
+            sort_order,
+        })
+        .await?;
+
+        for &(name, sale_price_xaf, cost_price_xaf, pack_size) in products {
+            create!(Product {
+                organization_id: establishment.organization_id,
+                establishment_id: establishment.id,
+                category_id: category.id,
+                name,
+                sale_price_xaf,
+                cost_price_xaf,
+                destination,
+                stock_unit,
+                pack_size,
+            })
+            .await?;
+        }
+    }
 
     Ok(())
 }

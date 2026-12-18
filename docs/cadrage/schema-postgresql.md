@@ -5,7 +5,7 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 ---
 
 ## 1. Conventions Générales PostgreSQL & Laravel Rust
-- **Identifiants primaires :** `BIGINT GENERATED ALWAYS AS IDENTITY` (ou `UUID` si configuré par défaut dans `laravel-rust`, à uniformiser dès la Phase 1).
+- **Identifiants primaires :** `BIGINT` auto-incrémenté via `table.id()` de Laravel Rust (`BIGSERIAL`), `i64` côté modèles. `UUID` est réservé aux clés d'idempotence (`subscription_payments.idempotency_key`, `orders.offline_client_id`).
 - **Montants financiers :** Toujours stockés en **entiers (`BIGINT`)** représentant directement les **FCFA (XAF)** (pas de centimes, aucun type `FLOAT`).
 - **Dates & Heures :** `TIMESTAMPTZ` (UTC en base, formatage local côté frontend).
 - **Migrations :** Strictement *forward-only* selon les conventions `database-and-models` de Laravel Rust.
@@ -95,7 +95,8 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 - `status` : `enum('free', 'occupied', 'bill_requested')`
 
 ### `categories` & `products`
-- `categories` : `id`, `organization_id`, `establishment_id`, `name`, `sort_order`
+- `categories` : `id`, `organization_id`, `establishment_id`, `name`, `sort_order`, `created_at`, `updated_at` (`TIMESTAMPTZ`)
+  - `UNIQUE (id, establishment_id, organization_id)`, `UNIQUE (establishment_id, name)`
 - `products` :
   - `id`, `organization_id`, `establishment_id`, `category_id` (FK)
   - `name`, `sku`
@@ -104,6 +105,10 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
   - `stock_unit` : `TEXT` (bouteille, verre, plat), `pack_size` : `INTEGER` (ex. 12 ou 24 pour un casier)
   - `stock_quantity` : `NUMERIC(10, 2)`, `alert_threshold` : `NUMERIC(10, 2)`
   - `is_active` : `BOOLEAN DEFAULT true`
+  - `created_at`, `updated_at` : `TIMESTAMPTZ`
+  - FK composite `(category_id, establishment_id, organization_id) -> categories`, `UNIQUE (id, establishment_id, organization_id)`
+  - `sku` normalisé (sans espaces autour, majuscules, vide = `NULL`), `UNIQUE (establishment_id, sku) WHERE sku IS NOT NULL`
+  - Contrôles : `sale_price_xaf >= 0`, `cost_price_xaf >= 0`, `pack_size >= 1`, `alert_threshold >= 0`. `stock_unit` limité pour l'instant à `bouteille`, `verre`, `plat` (conversion bouteille/dose prévue avec le module de stock).
 
 ### `orders` & `order_items`
 - `orders` :

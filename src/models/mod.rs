@@ -1,16 +1,20 @@
+mod category;
 mod establishment;
 mod organization;
 mod plan;
 mod platform_audit_log;
+mod product;
 mod promo_code;
 mod subscription;
 mod subscription_payment;
 mod user;
 
+pub use category::{Category, CategoryPolicy};
 pub use establishment::{Establishment, EstablishmentFactory, EstablishmentPolicy};
 pub use organization::{Organization, OrganizationFactory, OrganizationPolicy, OrganizationStatus};
 pub use plan::{Plan, PlanFactory};
 pub use platform_audit_log::PlatformAuditLog;
+pub use product::{Destination, Product, ProductPolicy, STOCK_UNITS, normalize_sku};
 pub use promo_code::PromoCode;
 pub use subscription::{
     BillingCycle, GRACE_PERIOD_DAYS, Subscription, SubscriptionFactory, SubscriptionPolicy, SubscriptionStatus,

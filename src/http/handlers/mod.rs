@@ -1,4 +1,5 @@
 pub mod admin;
+pub mod catalog;
 pub mod current_establishment;
 pub mod dashboard;
 pub mod establishments;
