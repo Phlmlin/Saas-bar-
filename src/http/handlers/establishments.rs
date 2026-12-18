@@ -1,21 +1,13 @@
+pub mod categories;
+pub mod products;
+
 use laravel::inertia::{self, Page, props};
-use laravel::model::{create, update};
+use laravel::model::update;
 use laravel::prelude::*;
+use serde_json::json;
 
-use crate::models::{Establishment, EstablishmentPolicy, User};
-
-#[laravel::input(fills = Establishment)]
-#[validate(authorize(EstablishmentPolicy::create))]
-pub struct StoreEstablishment {
-    #[validate(required, max_length(255))]
-    pub name: String,
-    #[validate(max_length(255))]
-    pub city: Option<String>,
-    #[validate(max_length(255))]
-    pub address: Option<String>,
-    #[validate(max_length(50))]
-    pub phone: Option<String>,
-}
+use crate::actions::establishments::{self, OpenEstablishment};
+use crate::models::{Establishment, EstablishmentPolicy, Organization, User};
 
 #[laravel::input(fills = Establishment)]
 #[validate(authorize(EstablishmentPolicy::update, route))]
@@ -39,21 +31,28 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         .get()
         .await?;
 
-    Ok(inertia::render("Establishments/Index", props! { establishments }))
+    let plan = match user.organization_id.filter(|_| user.is_owner()) {
+        Some(organization_id) => {
+            let organization = Organization::find_or_fail(organization_id).await?;
+            json!({
+                "used": establishments::count(organization_id).await?,
+                "max": organization.max_establishments,
+            })
+        }
+        None => serde_json::Value::Null,
+    };
+
+    Ok(inertia::render("Establishments/Index", props! { establishments, plan }))
 }
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Valid(input): Valid<StoreEstablishment>,
+    Valid(input): Valid<OpenEstablishment>,
 ) -> laravel::Result<Redirect> {
     let Some(organization_id) = user.organization_id else {
         laravel::abort!(403);
     };
-    let establishment = create!(Establishment {
-        organization_id,
-        ..input
-    })
-    .await?;
+    let establishment = establishments::open(organization_id, input).await?;
 
     Ok(redirect!(show, &establishment))
 }

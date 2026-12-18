@@ -1,5 +1,8 @@
+use app::actions::establishments::{self, OpenEstablishment};
+use app::actions::tenancy;
 use app::models::{Establishment, Role};
 use app::testing::as_owner;
+use laravel::db;
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{establishment_of, staff, tenant};
@@ -171,6 +174,94 @@ async fn an_owner_opens_establishments_up_to_the_plan_limit(app: Application) ->
 
     app.assert_database_missing("establishments", json!({ "name": "Quatrième bar" }))
         .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_deactivated_establishment_still_counts_toward_the_plan(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    establishment_of(&a.organization).await?;
+    let third = establishment_of(&a.organization).await?;
+
+    app.patch(format!("/establishments/{}", third.id))
+        .acting_as(&a.owner)
+        .json(json!({ "name": third.name, "is_active": false }))
+        .await
+        .assert_redirect();
+
+    app.get("/establishments")
+        .acting_as(&a.owner)
+        .await
+        .assert_inertia()
+        .equals("plan.used", 3)
+        .equals("plan.max", 3);
+
+    app.post("/establishments")
+        .acting_as(&a.owner)
+        .json(json!({ "name": "Quatrième bar" }))
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn simultaneous_openings_never_exceed_the_plan(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    establishment_of(&a.organization).await?;
+
+    // Both requests share the test's single database connection, so they run one after the
+    // other: this checks the limit holds for the second, not the row lock itself (see below).
+    let (first, second) = tokio::join!(
+        app.post("/establishments")
+            .acting_as(&a.owner)
+            .json(json!({ "name": "Bar A" })),
+        app.post("/establishments")
+            .acting_as(&a.owner)
+            .json(json!({ "name": "Bar B" })),
+    );
+    let statuses = [first.status().as_u16(), second.status().as_u16()];
+    assert!(statuses.contains(&302) || statuses.contains(&303), "{statuses:?}");
+    assert!(statuses.contains(&403), "{statuses:?}");
+
+    as_owner(async || {
+        assert_eq!(
+            Establishment::query()
+                .filter(Establishment::organization_id.eq(a.organization.id))
+                .count()
+                .await?,
+            3
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn opening_an_establishment_locks_the_organization_row(_app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    tenancy::set_context(Some(&a.owner)).await?;
+
+    let input = OpenEstablishment {
+        name: "Bar verrouillé".into(),
+        city: None,
+        address: None,
+        phone: None,
+    };
+    establishments::open(a.organization.id, input).await?;
+
+    // A row lock taken with FOR UPDATE shows as RowShareLock on the table for this backend, and
+    // makes a second transaction wait until this one ends.
+    let locked = db::query!(
+        "SELECT EXISTS (
+            SELECT FROM pg_locks
+            WHERE pid = pg_backend_pid() AND relation = 'organizations'::regclass AND mode = 'RowShareLock'
+        )"
+    )
+    .scalar::<bool>()
+    .await?;
+    assert_eq!(locked, Some(true));
 
     Ok(())
 }

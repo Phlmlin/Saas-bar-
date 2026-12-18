@@ -26,8 +26,15 @@ impl Role {
     /// Roles attached to a single establishment.
     pub const LOCAL: [Role; 5] = [Role::Manager, Role::Cashier, Role::Server, Role::Bar, Role::Kitchen];
 
+    /// Local roles below the manager, who work the floor, the bar and the kitchen.
+    pub const FIELD: [Role; 4] = [Role::Cashier, Role::Server, Role::Bar, Role::Kitchen];
+
     pub fn is_local(self) -> bool {
         Self::LOCAL.contains(&self)
+    }
+
+    pub fn is_field(self) -> bool {
+        Self::FIELD.contains(&self)
     }
 }
 
@@ -103,6 +110,10 @@ impl UserPolicy {
         matches!(user.role, Role::Owner | Role::Manager)
     }
 
+    pub fn create(user: &User) -> bool {
+        matches!(user.role, Role::Owner | Role::Manager)
+    }
+
     pub fn view(user: &User, member: &User) -> Access {
         if !user.shares_tenant_with(member) {
             Access::deny_as_not_found()
@@ -122,6 +133,25 @@ impl UserPolicy {
             Access::allow()
         } else {
             Access::deny("Vous ne pouvez pas modifier ce compte.")
+        }
+    }
+
+    /// Owners and managers set their own PIN, which approves sensitive operations. Below them, a
+    /// PIN is set by the owner, or by the manager of the floor staff's own establishment.
+    pub fn manage_pin(user: &User, member: &User) -> Access {
+        let own = user.id == member.id && matches!(user.role, Role::Owner | Role::Manager);
+        let as_owner = user.is_owner() && member.role.is_local();
+        let as_manager = user.role == Role::Manager
+            && member.role.is_field()
+            && user.establishment_id.is_some()
+            && user.establishment_id == member.establishment_id;
+
+        if !user.shares_tenant_with(member) {
+            Access::deny_as_not_found()
+        } else if own || as_owner || as_manager {
+            Access::allow()
+        } else {
+            Access::deny("Vous ne pouvez pas gérer le code PIN de ce compte.")
         }
     }
 }

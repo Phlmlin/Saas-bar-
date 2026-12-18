@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
@@ -51,5 +52,22 @@ export function Button({
             {icon && <Icon icon={icon} />}
             {children}
         </button>
+    );
+}
+
+/** A link styled as a button, for navigation such as "Ajouter". */
+export function ButtonLink({
+    variant = 'primary',
+    size = 'md',
+    icon,
+    children,
+    className,
+    href,
+}: StyleProps & { href: string; className?: string }) {
+    return (
+        <Link href={href} className={classes(variant, size, className)}>
+            {icon && <Icon icon={icon} />}
+            {children}
+        </Link>
     );
 }

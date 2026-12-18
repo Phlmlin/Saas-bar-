@@ -1,4 +1,4 @@
-import { Building2, CreditCard, LayoutDashboard, Landmark, Store, Users } from 'lucide-react';
+import { BookOpen, Building2, CreditCard, LayoutDashboard, Landmark, Store, Users } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { AuthUser, Tenant } from '@/types';
@@ -25,6 +25,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
                 { label: 'Établissements', href: '/establishments', icon: Store },
                 { label: 'Équipe', href: '/users', icon: Users },
+                { label: 'Catalogue', href: '/catalog', icon: BookOpen },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
             ];
@@ -34,6 +35,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
                 ...(site ? [{ label: 'Mon établissement', href: `/establishments/${site}`, icon: Store }] : []),
                 { label: 'Équipe', href: '/users', icon: Users },
+                { label: 'Catalogue', href: '/catalog', icon: BookOpen },
             ];
         }
         default:
@@ -46,5 +48,10 @@ export function isCurrent(currentUrl: string, href: string): boolean {
     if (href === '/admin') {
         return path === '/admin';
     }
-    return path === href || path.startsWith(`${href}/`);
+    // The catalog of a site lives under its establishment's URL.
+    const inCatalog = /^\/establishments\/\d+\/products(\/|$)|^\/products\//.test(path);
+    if (href === '/catalog') {
+        return inCatalog || path === href;
+    }
+    return !inCatalog && (path === href || path.startsWith(`${href}/`));
 }

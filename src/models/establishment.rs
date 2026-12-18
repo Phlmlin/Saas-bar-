@@ -3,6 +3,7 @@ use laravel::db::Condition;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
+use crate::actions::establishments;
 use crate::models::{Organization, User};
 
 #[model]
@@ -41,6 +42,11 @@ impl Establishment {
         user.organization_id == Some(self.organization_id)
             && (user.is_owner() || user.establishment_id == Some(self.id))
     }
+
+    /// The owner runs every site; a manager runs their own.
+    pub fn is_managed_by(&self, user: &User) -> bool {
+        self.is_visible_to(user) && (user.is_owner() || user.manages(self.id))
+    }
 }
 
 pub struct EstablishmentPolicy;
@@ -61,12 +67,7 @@ impl EstablishmentPolicy {
         };
 
         let organization = Organization::find_or_fail(organization_id).await?;
-        let count = Establishment::query()
-            .filter(Establishment::organization_id.eq(organization_id))
-            .count()
-            .await?;
-
-        if count >= u64::try_from(organization.max_establishments).unwrap_or_default() {
+        if !establishments::has_room(&organization).await? {
             return Ok(Access::deny(
                 "Votre forfait ne permet pas d'ouvrir un établissement supplémentaire.",
             ));
@@ -78,7 +79,7 @@ impl EstablishmentPolicy {
     pub fn update(user: &User, establishment: &Establishment) -> Access {
         if !establishment.is_visible_to(user) {
             Access::deny_as_not_found()
-        } else if user.is_owner() || user.manages(establishment.id) {
+        } else if establishment.is_managed_by(user) {
             Access::allow()
         } else {
             Access::deny("Vous ne pouvez pas modifier cet établissement.")

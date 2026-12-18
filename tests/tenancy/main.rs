@@ -1,8 +1,11 @@
 mod admin;
+mod catalog;
 mod database;
 mod establishments;
 mod fixtures;
 mod organization_access;
 mod organizations;
+mod pins;
 mod rls;
+mod staffing;
 mod users;

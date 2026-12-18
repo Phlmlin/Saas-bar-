@@ -1,8 +1,9 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Users } from 'lucide-react';
+import { UserPlus, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -28,7 +29,15 @@ export default function UsersIndex({ users }: { users: Member[] }) {
     return (
         <>
             <Head title="Équipe" />
-            <PageHeader title="Équipe" description="Les comptes rattachés à vos établissements." />
+            <PageHeader
+                title="Équipe"
+                description="Les comptes rattachés à vos établissements."
+                actions={
+                    <ButtonLink href="/users/create" icon={UserPlus}>
+                        Ajouter un employé
+                    </ButtonLink>
+                }
+            />
             {users.length === 0 ? (
                 <Card>
                     <EmptyState icon={Users} title="Aucun compte" />
