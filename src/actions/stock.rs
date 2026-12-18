@@ -1,0 +1,113 @@
+//! Stock movements: the only way `products.stock_quantity` changes. Each function locks the
+//! product row, so two movements on the same product never read the same starting quantity.
+
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::validation::invalid;
+
+use crate::models::{Establishment, Product, StockMovement, StockMovementType, User};
+
+/// Goods received: whole cases of `pack_size` units plus loose units.
+pub async fn purchase(
+    user: &User,
+    establishment: &Establishment,
+    product_id: i64,
+    packs: i32,
+    units: Decimal,
+    reason: Option<String>,
+) -> laravel::Result<StockMovement> {
+    let mut product = locked_product(establishment, product_id, "product_id").await?;
+    let quantity = Decimal::from(packs) * Decimal::from(product.pack_size) + units;
+    if quantity <= Decimal::from(0) {
+        invalid!(units => "Saisissez la quantité reçue.");
+    }
+
+    record(user, &mut product, StockMovementType::Purchase, quantity, reason).await
+}
+
+/// Breakage, spoilage or theft. It may never take the stock below zero.
+pub async fn lose(
+    user: &User,
+    establishment: &Establishment,
+    product_id: i64,
+    quantity: Decimal,
+    reason: String,
+) -> laravel::Result<StockMovement> {
+    if quantity <= Decimal::from(0) {
+        invalid!(quantity => "Saisissez la quantité perdue.");
+    }
+    let mut product = locked_product(establishment, product_id, "product_id").await?;
+    if quantity > product.stock_quantity {
+        invalid!(quantity => format!(
+            "La perte dépasse le stock disponible ({}).",
+            product.stock_quantity.normalized()
+        ));
+    }
+
+    record(user, &mut product, StockMovementType::Loss, -quantity, Some(reason)).await
+}
+
+/// A physical count. The gap with the theoretical stock is worked out here, never by the client;
+/// a count that matches records nothing.
+pub async fn count(
+    user: &User,
+    establishment: &Establishment,
+    product_id: i64,
+    counted: Decimal,
+    reason: &str,
+    field: &str,
+) -> laravel::Result<Option<StockMovement>> {
+    let mut product = locked_product(establishment, product_id, field).await?;
+    let gap = &counted - &product.stock_quantity;
+    if gap.is_zero() {
+        return Ok(None);
+    }
+
+    let movement = record(
+        user,
+        &mut product,
+        StockMovementType::InventoryAdjustment,
+        gap,
+        Some(reason.to_owned()),
+    )
+    .await?;
+
+    Ok(Some(movement))
+}
+
+async fn locked_product(establishment: &Establishment, product_id: i64, field: &str) -> laravel::Result<Product> {
+    let product = Product::query()
+        .filter(Product::id.eq(product_id))
+        .filter(Product::establishment_id.eq(establishment.id))
+        .lock_for_update()
+        .first()
+        .await?;
+
+    match product {
+        Some(product) => Ok(product),
+        None => invalid!(field.to_owned() => "Choisissez un produit de cet établissement."),
+    }
+}
+
+async fn record(
+    user: &User,
+    product: &mut Product,
+    kind: StockMovementType,
+    quantity_delta: Decimal,
+    reason: Option<String>,
+) -> laravel::Result<StockMovement> {
+    let movement = create!(StockMovement {
+        organization_id: product.organization_id,
+        establishment_id: product.establishment_id,
+        product_id: product.id,
+        user_id: user.id,
+        kind,
+        quantity_delta: quantity_delta.clone(),
+        reason,
+    })
+    .await?;
+
+    update!(product { stock_quantity += quantity_delta }).await?;
+
+    Ok(movement)
+}

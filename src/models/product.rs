@@ -16,8 +16,8 @@ pub enum Destination {
     None,
 }
 
-/// The units the schema names for `stock_unit`. Bottle to dose conversion comes with the stock
-/// module.
+/// The units the schema names for `stock_unit`. Cases convert to bottles through `pack_size`;
+/// selling a bottle by the glass comes with the point of sale.
 pub const STOCK_UNITS: [&str; 3] = ["bouteille", "verre", "plat"];
 
 #[model]

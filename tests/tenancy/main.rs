@@ -8,4 +8,5 @@ mod organizations;
 mod pins;
 mod rls;
 mod staffing;
+mod stock;
 mod users;

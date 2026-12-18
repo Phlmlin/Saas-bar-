@@ -1,4 +1,5 @@
 {
+    "name": "saas-bar",
     "private": true,
     "license": "UNLICENSED",
     "type": "module",

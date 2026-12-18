@@ -51,8 +51,33 @@ portent `organization_id` et `establishment_id`. Clés et contraintes :
   (index partiel) ;
 - prix et coût `>= 0` en FCFA entiers, `pack_size >= 1`, `alert_threshold >= 0`.
 
-`stock_quantity` n'est modifié par aucun formulaire : seuls les mouvements de stock le feront.
+`stock_quantity` n'est modifié par aucun formulaire : seuls les mouvements de stock le font.
 `/catalog` ouvre le catalogue du site choisi, ou demande au propriétaire d'en choisir un.
+
+## Stocks
+
+`stock_movements` (en ajout uniquement) porte `organization_id`, `establishment_id` et une FK
+composite `(product_id, establishment_id, organization_id)` vers `products` : un mouvement reste
+dans le site de son produit. `quantity_delta` n'est jamais nul (`CHECK`).
+
+`products.stock_quantity` est la somme des mouvements. `actions::stock` verrouille la ligne du
+produit (`SELECT ... FOR UPDATE`), insère le mouvement puis applique `stock_quantity += delta`
+dans la même transaction :
+
+- `purchase` : casiers × `pack_size` + unités, quantité totale `> 0` ;
+- `lose` : motif obligatoire, refusée si elle ferait passer le stock sous zéro ;
+- `count` : l'écart (compté − théorique) est calculé côté serveur ; aucun mouvement si l'écart
+  est nul. Un inventaire est validé ligne par ligne dans un savepoint : une ligne refusée
+  annule les précédentes (la transaction de la requête n'est annulée que sur une erreur 500).
+
+Le formulaire d'inventaire n'affiche jamais le stock théorique (comptage à l'aveugle). Les
+futures ventes POS pourront rendre le stock négatif et lever une alerte, sans bloquer la caisse.
+La conversion bouteille / dose au verre viendra avec la caisse.
+
+Routes (propriétaire et gérant du site ; terrain `403`, autre site `404`) : `/stock` (choix du
+site), `/establishments/{id}/stock-movements` (niveaux et journal), `.../purchases`,
+`.../losses` et `.../inventories` (`create`, `store`). Aucune route de modification ni de
+suppression.
 
 ## Isolation côté serveur
 
@@ -90,8 +115,8 @@ puis l'action relit la ligne gagnante et applique les mêmes règles : jamais de
 ## Tables en ajout uniquement
 
 La fonction `reject_append_only_change()` refuse `UPDATE`, `DELETE` et `TRUNCATE`.
-`platform_audit_logs` l'utilise déjà. `audit_logs` (phase 4) et `stock_movements` (phase 2)
-devront poser les mêmes triggers dans leur migration.
+`platform_audit_logs` et `stock_movements` l'utilisent ; `audit_logs` (phase 4) devra poser les
+mêmes triggers dans sa migration. Le rôle applicatif n'a ni `UPDATE` ni `DELETE` sur ces tables.
 
 ## RLS PostgreSQL
 
@@ -153,6 +178,7 @@ par une fonction `SECURITY DEFINER` dédiée, le trigger ci-dessous la refusant 
 | `plans` | lecture (tout le monde) | tout |
 | `promo_codes` | rien | tout |
 | `categories`, `products` | son organisation, limitée à son site pour le personnel local | rien |
+| `stock_movements` | lecture et insertion dans son organisation, limitées à son site pour le personnel local ; insertion seulement si `user_id = app.user_id` | rien |
 
 Limite : le rôle applicatif peut poser lui-même ses variables de session. La RLS protège contre un
 filtre oublié dans le code, pas contre une injection SQL.
