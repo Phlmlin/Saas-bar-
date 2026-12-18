@@ -1,3 +1,4 @@
+use laravel::config::app::Environment;
 use laravel::db::seeder;
 use laravel::model::create;
 
@@ -6,6 +7,13 @@ use crate::models::{Establishment, Organization, OrganizationStatus, Role, User}
 /// Demo accounts for local development; every password is `password`.
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
+    // `db:seed --force` skips the production prompt, so the weak demo passwords need their own lock.
+    if !allows_demo_accounts(&laravel::config().app.env) {
+        return Err(laravel::Error::msg(
+            "Les comptes de démonstration ne sont créés qu'en environnement local ou de test.",
+        ));
+    }
+
     create!(User::factory().super_admin() {
         name: "Super Admin",
         email: "admin@example.com",
@@ -47,4 +55,8 @@ pub async fn database() -> laravel::Result<()> {
     .await?;
 
     Ok(())
+}
+
+pub fn allows_demo_accounts(environment: &Environment) -> bool {
+    matches!(environment, Environment::Local | Environment::Testing)
 }
