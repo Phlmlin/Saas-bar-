@@ -19,7 +19,7 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     Ok(inertia::render(
         "Subscription/Show",
         props! {
-            "status" => organization.status,
+            "organization_status" => organization.status,
             subscription,
         },
     ))

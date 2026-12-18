@@ -23,11 +23,11 @@ interface Subscription {
 }
 
 interface Props {
-    status: OrganizationStatus;
+    organization_status: OrganizationStatus;
     subscription: Subscription | null;
 }
 
-export default function SubscriptionShow({ status, subscription }: Props) {
+export default function SubscriptionShow({ organization_status: status, subscription }: Props) {
     const isOwner = usePage().props.auth.user?.role === 'owner';
     const plan = subscription?.plan;
 
