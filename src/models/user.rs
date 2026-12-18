@@ -1,4 +1,6 @@
-use laravel::auth::{Access, Authenticatable, RememberToken, policy};
+use laravel::auth::{Access, Authenticatable, RememberToken, UserProvider, policy};
+use laravel::container::singleton;
+use laravel::db;
 use laravel::db::Condition;
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
@@ -157,5 +159,40 @@ impl UserFactory {
 
     pub fn inactive(self) -> Self {
         self.state(|user, _| user.is_active(false))
+    }
+}
+
+/// Finds users through `SECURITY DEFINER` functions: the session guard runs before the request's
+/// tenant context exists, so row level security would hide every account from it.
+#[singleton]
+pub struct TenantUsers;
+
+impl UserProvider for TenantUsers {
+    type User = User;
+
+    async fn find(&self, id: &i64) -> laravel::Result<Option<User>> {
+        db::query!("SELECT * FROM auth_user_by_id({id})").select_one_as().await
+    }
+
+    async fn find_for_login(&self, email: &str) -> laravel::Result<Option<User>> {
+        db::query!("SELECT * FROM auth_user_for_login({email})")
+            .select_one_as()
+            .await
+    }
+
+    async fn update_password(&self, user: &User, password: &PasswordHash) -> laravel::Result<()> {
+        let id = user.id;
+        db::query!("UPDATE users SET password_hash = {password} WHERE id = {id}")
+            .update()
+            .await?;
+        Ok(())
+    }
+
+    async fn update_remember_token(&self, user: &User, token: &str) -> laravel::Result<()> {
+        let id = user.id;
+        db::query!("SELECT auth_set_remember_token({id}, {token})")
+            .statement()
+            .await?;
+        Ok(())
     }
 }

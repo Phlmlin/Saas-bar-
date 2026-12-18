@@ -1,7 +1,7 @@
-use app::models::{OrganizationStatus, Role, User};
+use app::models::{OrganizationStatus, Role};
 use laravel::testing::prelude::*;
 
-use crate::fixtures::{staff, tenant, tenant_with_status};
+use crate::fixtures::{staff, super_admin, tenant, tenant_with_status};
 
 #[laravel::test]
 async fn the_home_page_sends_guests_to_the_login_page(app: Application) {
@@ -11,7 +11,7 @@ async fn the_home_page_sends_guests_to_the_login_page(app: Application) {
 #[laravel::test]
 async fn the_home_page_sends_each_role_to_its_space(app: Application) -> laravel::Result<()> {
     let a = tenant().await?;
-    let admin = User::factory().super_admin().create().await?;
+    let admin = super_admin().await?;
 
     app.get("/").acting_as(&admin).await.assert_redirect_to("/admin");
     app.get("/").acting_as(&a.owner).await.assert_redirect_to("/dashboard");
@@ -30,7 +30,7 @@ async fn the_home_page_sends_each_role_to_its_space(app: Application) -> laravel
 #[laravel::test]
 async fn each_space_opens_only_to_its_roles(app: Application) -> laravel::Result<()> {
     let a = tenant().await?;
-    let admin = User::factory().super_admin().create().await?;
+    let admin = super_admin().await?;
     let manager = staff(&a.establishment, Role::Manager).await?;
     let cashier = staff(&a.establishment, Role::Cashier).await?;
 
@@ -69,7 +69,7 @@ async fn each_space_opens_only_to_its_roles(app: Application) -> laravel::Result
 async fn the_admin_overview_counts_organizations_by_status(app: Application) -> laravel::Result<()> {
     tenant().await?;
     tenant_with_status(OrganizationStatus::Suspended).await?;
-    let admin = User::factory().super_admin().create().await?;
+    let admin = super_admin().await?;
 
     app.get("/admin")
         .acting_as(&admin)

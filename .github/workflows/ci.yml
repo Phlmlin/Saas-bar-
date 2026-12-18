@@ -34,7 +34,10 @@ jobs:
             CARGO_INCREMENTAL: 0
             # Override .cargo/config.toml's shared local build-dir for rust-cache...
             CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+            # Runtime role, which row level security always applies to, and the table owner that
+            # runs migrations and builds the test databases (database/postgres/roles.sql).
+            DATABASE_URL: postgres://saas_bar_app:app@127.0.0.1:5432/laravel
+            DB_MIGRATION_URL: postgres://saas_bar_owner:owner@127.0.0.1:5432/laravel
         steps:
             - uses: actions/checkout@v7
 
@@ -52,8 +55,26 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
+            - name: Provision PostgreSQL roles
+              env:
+                  PGPASSWORD: password
+              run: |
+                  psql -h 127.0.0.1 -U postgres -d laravel -v ON_ERROR_STOP=1 \
+                      -v owner_password=owner -v app_password=app -f database/postgres/roles.sql
+                  psql -h 127.0.0.1 -U postgres -d laravel -v ON_ERROR_STOP=1 \
+                      -c "ALTER DATABASE laravel OWNER TO saas_bar_owner"
+
             - name: Test
               run: cargo test
+
+            - name: Check row level security on the runtime connection
+              env:
+                  APP_ENV: testing
+                  APP_KEY: base64:S8ukH0dVzF0c1rC1k8n9a2m3V4b5N6x7Z8q9W0e1R2Y=
+              run: |
+                  cargo run -- migrate --database migrator --force
+                  cargo run -- db:seed --database migrator --force
+                  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/postgres/check_runtime_role.sql
 
     frontend:
         name: Frontend

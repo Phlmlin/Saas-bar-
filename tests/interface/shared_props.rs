@@ -1,9 +1,10 @@
-use app::models::{OrganizationStatus, Role, Subscription, User};
+use app::models::{OrganizationStatus, Role, Subscription};
+use app::testing::as_owner;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 
-use crate::fixtures::{establishment_of, staff, tenant, tenant_with_status};
+use crate::fixtures::{establishment_of, staff, super_admin, tenant, tenant_with_status};
 
 #[laravel::test]
 async fn an_owner_sees_every_site_of_their_organization_only(app: Application) -> laravel::Result<()> {
@@ -43,7 +44,7 @@ async fn local_staff_are_tied_to_their_own_site(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn the_super_admin_has_no_tenant(app: Application) -> laravel::Result<()> {
-    let admin = User::factory().super_admin().create().await?;
+    let admin = super_admin().await?;
 
     app.get("/admin")
         .acting_as(&admin)
@@ -59,10 +60,13 @@ async fn the_super_admin_has_no_tenant(app: Application) -> laravel::Result<()> 
 async fn the_grace_period_shares_the_days_left(app: Application) -> laravel::Result<()> {
     let a = tenant_with_status(OrganizationStatus::GracePeriod).await?;
     let now = laravel::now();
-    create!(Subscription::factory() {
-        organization: &a.organization,
-        ends_at: now.minus(1.day()).timestamp(),
-        grace_ends_at: now.plus(47.hours()).timestamp(),
+    as_owner(async || {
+        create!(Subscription::factory() {
+            organization: &a.organization,
+            ends_at: now.minus(1.day()).timestamp(),
+            grace_ends_at: now.plus(47.hours()).timestamp(),
+        })
+        .await
     })
     .await?;
 

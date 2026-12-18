@@ -1,4 +1,5 @@
 use app::models::{Establishment, Role};
+use app::testing::as_owner;
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{establishment_of, staff, tenant};
@@ -62,7 +63,7 @@ async fn an_owner_cannot_modify_another_tenants_establishment(app: Application) 
         .await
         .assert_not_found();
 
-    let untouched = Establishment::find_or_fail(b.establishment.id).await?;
+    let untouched = as_owner(async || Establishment::find_or_fail(b.establishment.id).await).await?;
     assert_eq!(untouched.name, b.establishment.name);
     assert!(untouched.is_active);
 
@@ -79,7 +80,7 @@ async fn an_owner_updates_their_own_establishment(app: Application) -> laravel::
         .await
         .assert_redirect();
 
-    let updated = Establishment::find_or_fail(a.establishment.id).await?;
+    let updated = as_owner(async || Establishment::find_or_fail(a.establishment.id).await).await?;
     assert_eq!(updated.name, "Le Maquis du Port");
     assert_eq!(updated.city.as_deref(), Some("Libreville"));
 
@@ -139,7 +140,7 @@ async fn field_staff_cannot_modify_their_establishment(app: Application) -> lara
             .assert_forbidden();
     }
 
-    let untouched = Establishment::find_or_fail(a.establishment.id).await?;
+    let untouched = as_owner(async || Establishment::find_or_fail(a.establishment.id).await).await?;
     assert_eq!(untouched.name, a.establishment.name);
 
     Ok(())

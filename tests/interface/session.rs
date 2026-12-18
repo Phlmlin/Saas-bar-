@@ -1,4 +1,5 @@
 use app::models::{Role, User};
+use app::testing::as_owner;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -56,8 +57,11 @@ async fn a_wrong_password_is_refused_in_french(app: Application) -> laravel::Res
 #[laravel::test]
 async fn a_disabled_account_cannot_sign_in(app: Application) -> laravel::Result<()> {
     let a = tenant().await?;
-    let former = create!(User::factory().working_at(&a.establishment, Role::Server) {
-        is_active: false,
+    let former = as_owner(async || {
+        create!(User::factory().working_at(&a.establishment, Role::Server) {
+            is_active: false,
+        })
+        .await
     })
     .await?;
 

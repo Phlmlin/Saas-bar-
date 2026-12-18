@@ -12,15 +12,16 @@ impl inertia::Middleware for HandleInertiaRequests {
         let session = request.session().ok();
         let user: Option<User> = request.user().await?;
 
+        // A disabled account gets no tenant context in the database either.
         let tenant = match &user {
-            Some(user) => {
+            Some(user) if user.is_active => {
                 tenant(
                     user,
                     session.and_then(|session| session.get(current_establishment::SESSION_KEY)),
                 )
                 .await?
             }
-            None => Value::Null,
+            _ => Value::Null,
         };
 
         Ok(props! {

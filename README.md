@@ -11,11 +11,19 @@ Le cadrage fonctionnel et technique est dans [`docs/cadrage/`](docs/cadrage/). L
 Prérequis : Rust 1.99 ou plus, Node.js 22.18 ou plus, PostgreSQL.
 
 ```shell
-cp .env.example .env        # puis renseigner APP_KEY (base64 de 32 octets) et DATABASE_URL
+# Rôles PostgreSQL, une fois par cluster, avec un superuser
+psql -v owner_password=secret -v app_password=secret -f database/postgres/roles.sql
+psql -c "ALTER DATABASE laravel OWNER TO saas_bar_owner"
+
+cp .env.example .env        # puis renseigner APP_KEY (base64 de 32 octets), DATABASE_URL et DB_MIGRATION_URL
 npm install
-laravel migrate             # ou : cargo run -- migrate
+laravel migrate --database migrator   # ou : cargo run -- migrate --database migrator
 laravel dev                 # ou : npm run dev
 ```
+
+Les migrations et les seeders passent toujours par la connexion `migrator` (propriétaire des
+tables). L'application tourne avec `DATABASE_URL`, un rôle soumis à la RLS : voir
+`docs/architecture/multi-tenant.md`.
 
 L'application répond sur `http://127.0.0.1:8000`.
 
@@ -29,4 +37,4 @@ npm run types:check
 npm run check
 ```
 
-La CI GitHub Actions (`.github/workflows/ci.yml`) lance ces mêmes contrôles sur chaque push et pull request, avec un PostgreSQL de service.
+La CI GitHub Actions (`.github/workflows/ci.yml`) lance ces mêmes contrôles sur chaque push et pull request, avec un PostgreSQL de service, et vérifie que la connexion d'exécution reste soumise à la RLS.
