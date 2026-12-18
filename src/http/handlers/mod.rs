@@ -1,7 +1,10 @@
 pub mod admin;
+pub mod current_establishment;
+pub mod dashboard;
 pub mod establishments;
+pub mod home;
 pub mod organization;
 pub mod session;
 pub mod subscription;
+pub mod terrain;
 pub mod users;
-pub mod welcome;

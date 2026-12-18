@@ -1,21 +1,31 @@
-use laravel::auth::Authenticate;
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::admin::organizations;
-use crate::http::handlers::{establishments, organization, session, subscription, users, welcome};
+use crate::http::handlers::admin::{self, organizations};
+use crate::http::handlers::{
+    current_establishment, dashboard, establishments, home, organization, session, subscription, terrain, users,
+};
 use crate::http::middleware::{ensure_organization_access, ensure_super_admin, ensure_tenant_user};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
+    route.get("/", home::show);
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", session::create);
+        route.post("/login", session::store);
+    });
 
     route.middleware(Authenticate).group(|route| {
         resource!(session::{destroy}).single();
 
         route.middleware(ensure_tenant_user).group(|route| {
             resource!(subscription::{show}).single();
+            resource!(current_establishment::{update}).single();
 
             route.middleware(ensure_organization_access).group(|route| {
+                resource!(dashboard::{show}).single();
+                resource!(terrain::{show}).single();
                 resource!(organization::{show, update}).single();
                 resource!(establishments::{index, store, show, update});
                 resource!(users::{index, show, update});
@@ -23,6 +33,7 @@ pub fn routes(route: &mut Router) {
         });
 
         route.prefix("/admin").middleware(ensure_super_admin).group(|route| {
+            route.get("/", admin::dashboard::show);
             resource!(organizations::{index});
             resource!(organizations::subscriptions::{store});
         });

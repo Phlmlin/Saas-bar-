@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
 
 @source '../js';
 
@@ -6,9 +7,125 @@
 @source not '../../storage';
 @source not '../../target';
 
-@theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+/*
+ * Design tokens. Components use only the semantic names below (bg-canvas, text-ink,
+ * border-line, bg-primary...), never raw palette colors, so that one component renders
+ * correctly in both modes:
+ * - pilotage: light back-office for the owner, the manager and the platform admin;
+ * - terrain: dark, high-contrast screens for the till, the bar and the kitchen.
+ * Values come from docs/cadrage/design-system.md.
+ */
+:root,
+[data-theme='pilotage'] {
+    color-scheme: light;
+
+    --canvas: #f8fafc;
+    --surface: #ffffff;
+    --surface-muted: #f1f5f9;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --ink: #0f172a;
+    --ink-muted: #475569;
+    --ink-subtle: #64748b;
+
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --primary-ink: #ffffff;
+    --primary-soft: #eef2ff;
+    --focus: #6366f1;
+
+    --success: #059669;
+    --success-soft: #ecfdf5;
+    --success-ink: #047857;
+    --warning: #f59e0b;
+    --warning-soft: #fffbeb;
+    --warning-ink: #b45309;
+    --danger: #e11d48;
+    --danger-soft: #fff1f2;
+    --danger-ink: #be123c;
+    --neutral: #64748b;
+    --neutral-soft: #f1f5f9;
+    --neutral-ink: #475569;
+}
+
+[data-theme='terrain'] {
+    color-scheme: dark;
+
+    --canvas: #0b0f17;
+    --surface: #141b29;
+    --surface-muted: #1b2436;
+    --line: #232d42;
+    --line-strong: #33405c;
+    --ink: #f8fafc;
+    --ink-muted: #cbd5e1;
+    --ink-subtle: #94a3b8;
+
+    --primary: #6366f1;
+    --primary-hover: #818cf8;
+    --primary-ink: #ffffff;
+    --primary-soft: #1e2246;
+    --focus: #818cf8;
+
+    --success: #10b981;
+    --success-soft: #0b2a22;
+    --success-ink: #6ee7b7;
+    --warning: #f59e0b;
+    --warning-soft: #2e2410;
+    --warning-ink: #fcd34d;
+    --danger: #f43f5e;
+    --danger-soft: #34121c;
+    --danger-ink: #fda4af;
+    --neutral: #94a3b8;
+    --neutral-soft: #1b2436;
+    --neutral-ink: #cbd5e1;
+}
+
+@theme inline {
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-surface-muted: var(--surface-muted);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-ink: var(--ink);
+    --color-ink-muted: var(--ink-muted);
+    --color-ink-subtle: var(--ink-subtle);
+
+    --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
+    --color-primary-ink: var(--primary-ink);
+    --color-primary-soft: var(--primary-soft);
+    --color-focus: var(--focus);
+
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-success-ink: var(--success-ink);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-warning-ink: var(--warning-ink);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+    --color-danger-ink: var(--danger-ink);
+    --color-neutral: var(--neutral);
+    --color-neutral-soft: var(--neutral-soft);
+    --color-neutral-ink: var(--neutral-ink);
+
+    --radius-control: 0.375rem;
+    --radius-card: 0.5rem;
+
+    /* Touch targets of the floor screens (48 to 56 px). */
+    --spacing-touch: 3rem;
+    --spacing-touch-lg: 3.5rem;
+}
+
+@layer base {
+    body {
+        @apply bg-canvas font-sans text-ink antialiased;
+        font-feature-settings: 'cv11', 'ss01';
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-focus;
+    }
 }

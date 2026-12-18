@@ -105,8 +105,20 @@ async fn a_cashier_of_a_read_only_organization_writes_nothing(app: Application) 
 async fn a_suspended_organization_only_reaches_its_subscription_and_logout(app: Application) -> laravel::Result<()> {
     let a = tenant_with_status(OrganizationStatus::Suspended).await?;
 
-    app.get("/establishments").acting_as(&a.owner).await.assert_forbidden();
-    app.get("/organization").acting_as(&a.owner).await.assert_forbidden();
+    app.get("/establishments")
+        .acting_as(&a.owner)
+        .await
+        .assert_redirect_to("/subscription");
+    app.get("/organization")
+        .acting_as(&a.owner)
+        .header("Accept", "application/json")
+        .await
+        .assert_forbidden();
+    app.patch(format!("/establishments/{}", a.establishment.id))
+        .acting_as(&a.owner)
+        .json(json!({ "name": "Renommé", "is_active": true }))
+        .await
+        .assert_forbidden();
 
     app.get("/subscription")
         .acting_as(&a.owner)
