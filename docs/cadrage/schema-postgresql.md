@@ -45,8 +45,9 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 - `id`, `organization_id` (FK), `subscription_id` (FK)
 - `amount_xaf` : `BIGINT`
 - `payment_method` : `enum('airtel_money', 'moov_money', 'cash', 'bank_transfer')`
-- `reference` : `TEXT` (numéro de transaction)
+- `reference` : `TEXT` (numéro de transaction, nullable, normalisé : sans espaces autour, en majuscules ; `UNIQUE (payment_method, reference) WHERE reference IS NOT NULL`)
 - `validated_by_admin_id` : `FK -> users.id`
+- `idempotency_key` : `UUID NOT NULL UNIQUE` (clé d'idempotence générée une fois par soumission du formulaire de validation)
 - `paid_at` : `TIMESTAMPTZ`, `created_at`
 
 ### `promo_codes`

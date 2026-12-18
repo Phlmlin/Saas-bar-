@@ -1,7 +1,9 @@
 use app::models::{
     Organization, OrganizationStatus, Plan, PlatformAuditLog, Role, Subscription, SubscriptionPayment, User,
 };
+use laravel::db;
 use laravel::model::create;
+use laravel::str::{self, Uuid};
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{staff, tenant, tenant_with_status};
@@ -48,11 +50,12 @@ async fn the_super_admin_reactivates_a_read_only_organization(app: Application) 
     app.post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
         .acting_as(&admin)
         .json(json!({
+            "idempotency_key": str::uuid(),
             "plan_id": plan.id,
             "billing_cycle": "monthly",
             "amount_xaf": 45000,
             "payment_method": "airtel_money",
-            "reference": "AM-2026-0042",
+            "reference": "  am-2026-0042 ",
         }))
         .await
         .assert_redirect();
@@ -73,6 +76,7 @@ async fn the_super_admin_reactivates_a_read_only_organization(app: Application) 
         .first_or_fail()
         .await?;
     assert_eq!(payment.amount_xaf, 45_000);
+    assert_eq!(payment.reference.as_deref(), Some("AM-2026-0042"));
     assert_eq!(payment.validated_by_admin_id, admin.id);
 
     let log = PlatformAuditLog::query()
@@ -100,6 +104,7 @@ async fn a_tenant_cannot_activate_its_own_subscription(app: Application) -> lara
     app.post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
         .acting_as(&a.owner)
         .json(json!({
+            "idempotency_key": str::uuid(),
             "plan_id": plan.id,
             "billing_cycle": "yearly",
             "amount_xaf": 1,
@@ -112,4 +117,231 @@ async fn a_tenant_cannot_activate_its_own_subscription(app: Application) -> lara
     app.assert_database_empty("platform_audit_logs").await;
 
     Ok(())
+}
+
+#[laravel::test]
+async fn staff_cannot_validate_a_payment(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let plan = Plan::factory().create().await?;
+    let manager = staff(&a.establishment, Role::Manager).await?;
+    let cashier = staff(&a.establishment, Role::Cashier).await?;
+
+    for user in [&a.owner, &manager, &cashier] {
+        app.post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
+            .acting_as(user)
+            .json(payment(str::uuid(), &plan, "AM-1"))
+            .await
+            .assert_forbidden();
+    }
+
+    app.assert_database_empty("subscription_payments").await;
+    app.assert_database_empty("subscriptions").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn sending_the_same_validation_twice_records_one_payment(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = User::factory().super_admin().create().await?;
+    let plan = Plan::factory().create().await?;
+    let key = str::uuid();
+    let url = format!("/admin/organizations/{}/subscriptions", a.organization.id);
+
+    app.post(&url)
+        .acting_as(&admin)
+        .json(payment(key, &plan, "AM-7"))
+        .await
+        .assert_redirect();
+    let first = only_subscription(&a.organization).await?;
+
+    app.post(&url)
+        .acting_as(&admin)
+        .json(payment(key, &plan, "am-7 "))
+        .await
+        .assert_redirect();
+
+    assert_eq!(only_subscription(&a.organization).await?.ends_at, first.ends_at);
+    assert_eq!(SubscriptionPayment::query().count().await?, 1);
+    assert_eq!(PlatformAuditLog::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn concurrent_validations_with_one_key_record_one_payment(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = User::factory().super_admin().create().await?;
+    let plan = Plan::factory().create().await?;
+    let key = str::uuid();
+    let url = format!("/admin/organizations/{}/subscriptions", a.organization.id);
+
+    let (first, second) = tokio::join!(
+        app.post(&url).acting_as(&admin).json(payment(key, &plan, "AM-8")),
+        app.post(&url).acting_as(&admin).json(payment(key, &plan, "AM-8")),
+    );
+    first.assert_redirect();
+    second.assert_redirect();
+
+    only_subscription(&a.organization).await?;
+    assert_eq!(SubscriptionPayment::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_key_reused_for_different_data_is_rejected(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let b = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = User::factory().super_admin().create().await?;
+    let plan = Plan::factory().create().await?;
+    let key = str::uuid();
+
+    app.post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
+        .acting_as(&admin)
+        .json(payment(key, &plan, "AM-9"))
+        .await
+        .assert_redirect();
+
+    let mut other_amount = payment(key, &plan, "AM-9");
+    other_amount["amount_xaf"] = json!(90000);
+    app.post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
+        .acting_as(&admin)
+        .json(other_amount)
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["idempotency_key"]);
+
+    app.post(format!("/admin/organizations/{}/subscriptions", b.organization.id))
+        .acting_as(&admin)
+        .json(payment(key, &plan, "AM-10"))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["idempotency_key"]);
+
+    assert_eq!(SubscriptionPayment::query().count().await?, 1);
+    assert_eq!(Subscription::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reference_already_recorded_is_rejected(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = User::factory().super_admin().create().await?;
+    let plan = Plan::factory().create().await?;
+    let url = format!("/admin/organizations/{}/subscriptions", a.organization.id);
+
+    app.post(&url)
+        .acting_as(&admin)
+        .json(payment(str::uuid(), &plan, "AM-11"))
+        .await
+        .assert_redirect();
+
+    app.post(&url)
+        .acting_as(&admin)
+        .json(payment(str::uuid(), &plan, " am-11"))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["reference"]);
+
+    assert_eq!(SubscriptionPayment::query().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_validation_without_key_is_rejected(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = User::factory().super_admin().create().await?;
+    let plan = Plan::factory().create().await?;
+    let url = format!("/admin/organizations/{}/subscriptions", a.organization.id);
+
+    let mut without_key = payment(str::uuid(), &plan, "AM-12");
+    without_key.as_object_mut().unwrap().remove("idempotency_key");
+    app.post(&url)
+        .acting_as(&admin)
+        .json(without_key)
+        .await
+        .assert_invalid(&["idempotency_key"]);
+
+    let mut malformed_key = payment(str::uuid(), &plan, "AM-12");
+    malformed_key["idempotency_key"] = json!("double-clic");
+    app.post(&url)
+        .acting_as(&admin)
+        .json(malformed_key)
+        .await
+        .assert_invalid(&["idempotency_key"]);
+
+    app.assert_database_empty("subscription_payments").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_database_refuses_duplicate_keys_and_raw_references(_app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let admin = User::factory().super_admin().create().await?;
+    let plan = Plan::factory().create().await?;
+    let subscription = create!(Subscription::factory() {
+        organization: &a.organization,
+        plan: &plan,
+    })
+    .await?;
+    let key = str::uuid();
+
+    let insert = |key: Uuid, reference: &'static str| {
+        let (organization_id, subscription_id, admin_id) = (a.organization.id, subscription.id, admin.id);
+        async move {
+            db::query!(
+                "INSERT INTO subscription_payments
+                    (organization_id, subscription_id, amount_xaf, payment_method, reference,
+                     validated_by_admin_id, idempotency_key, paid_at)
+                 VALUES ({organization_id}, {subscription_id}, 1000, 'cash', {reference},
+                     {admin_id}, {key}, now())"
+            )
+            .statement()
+            .await
+        }
+    };
+
+    insert(key, "CASH-1").await?;
+    assert!(
+        insert(key, "CASH-2")
+            .await
+            .is_err_and(|error| db::is_unique_violation(&error))
+    );
+    assert!(
+        insert(str::uuid(), "CASH-1")
+            .await
+            .is_err_and(|error| db::is_unique_violation(&error))
+    );
+    assert!(
+        insert(str::uuid(), " CASH-3")
+            .await
+            .is_err_and(|error| db::is_check_violation(&error))
+    );
+
+    Ok(())
+}
+
+fn payment(key: Uuid, plan: &Plan, reference: &str) -> serde_json::Value {
+    json!({
+        "idempotency_key": key,
+        "plan_id": plan.id,
+        "billing_cycle": "monthly",
+        "amount_xaf": 45000,
+        "payment_method": "airtel_money",
+        "reference": reference,
+    })
+}
+
+async fn only_subscription(organization: &Organization) -> laravel::Result<Subscription> {
+    let subscriptions = Subscription::query()
+        .filter(Subscription::organization_id.eq(organization.id))
+        .get()
+        .await?;
+    assert_eq!(subscriptions.len(), 1);
+
+    Ok(subscriptions.into_iter().next().unwrap())
 }

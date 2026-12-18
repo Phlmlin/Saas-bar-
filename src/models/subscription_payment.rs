@@ -1,5 +1,6 @@
 use laravel::model::model;
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +22,7 @@ pub struct SubscriptionPayment {
     pub payment_method: SubscriptionPaymentMethod,
     pub reference: Option<String>,
     pub validated_by_admin_id: i64,
+    pub idempotency_key: Uuid,
     pub paid_at: Timestamp,
     #[default]
     pub created_at: Timestamp,

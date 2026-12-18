@@ -32,6 +32,25 @@ et la contrainte `users_pin_hash_check` refuse une valeur qui n'a pas la forme d
 L'espace `/admin` est réservé au `super_admin` (`ensure_super_admin`), qui n'a aucun accès
 implicite aux routes des tenants.
 
+## Validation d'un paiement d'abonnement
+
+`POST /admin/organizations/{id}/subscriptions` (`actions::subscriptions::activate`) exige une
+`idempotency_key` (UUID) que l'appelant génère une fois par soumission et renvoie telle quelle en
+cas de double clic ou de nouvel essai. Dans une seule transaction, l'action :
+
+1. verrouille la ligne `organizations` (`SELECT ... FOR UPDATE`) : une requête concurrente attend
+   la fin de la première puis voit le paiement qu'elle a enregistré ;
+2. cherche un paiement portant la même clé. Mêmes données : rejeu, l'abonnement existant est
+   renvoyé sans aucune écriture. Données différentes ou autre organisation : `422` sur
+   `idempotency_key` ;
+3. refuse (`422` sur `reference`) une référence déjà enregistrée pour le même moyen de paiement.
+   La référence est normalisée (espaces retirés, majuscules, vide devient `NULL`).
+
+Les index uniques `subscription_payments_idempotency_key_unique` et
+`subscription_payments_method_reference_unique` servent de dernier filet. Si l'un d'eux refuse
+l'insertion, la transaction (un savepoint quand un appelant en a déjà ouvert une) est annulée,
+puis l'action relit la ligne gagnante et applique les mêmes règles : jamais de `500`.
+
 ## Tables en ajout uniquement
 
 La fonction `reject_append_only_change()` refuse `UPDATE`, `DELETE` et `TRUNCATE`.
