@@ -424,3 +424,44 @@ async fn a_suspended_account_cannot_close_a_till(app: Application) -> laravel::R
 
     Ok(())
 }
+
+#[laravel::test]
+async fn no_floor_screen_reveals_an_amount_while_the_till_is_open(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let cashier = staff(&a.establishment, Role::Cashier).await?;
+    let shift = opened(&a.establishment, &cashier, 25000).await?;
+    let stored = reload(&shift).await?;
+    assert_eq!(stored.expected_cash_xaf, None);
+    assert_eq!(stored.discrepancy_xaf, None);
+
+    // The keeper of the till is sent from the recap to the blind count.
+    app.get(format!("/shifts/{}", shift.id))
+        .acting_as(&cashier)
+        .await
+        .assert_redirect_to(format!("/shifts/{}/closure/create", shift.id));
+
+    for role in [Role::Cashier, Role::Server, Role::Bar, Role::Kitchen] {
+        let member = staff(&a.establishment, role).await?;
+        app.get("/terrain")
+            .acting_as(&member)
+            .await
+            .assert_inertia()
+            .missing("till.open.opening_float_xaf")
+            .missing("till.open.expected_cash_xaf")
+            .missing("till.opening_float_xaf");
+        app.get(format!("/establishments/{}/shifts", a.establishment.id))
+            .acting_as(&member)
+            .await
+            .assert_forbidden();
+        app.get("/shifts").acting_as(&member).await.assert_forbidden();
+    }
+    for role in [Role::Server, Role::Bar, Role::Kitchen] {
+        let member = staff(&a.establishment, role).await?;
+        app.get(format!("/shifts/{}", shift.id))
+            .acting_as(&member)
+            .await
+            .assert_forbidden();
+    }
+
+    Ok(())
+}
