@@ -4,8 +4,8 @@ use laravel::testing::prelude::*;
 use crate::fixtures::{staff, super_admin, tenant, tenant_with_status};
 
 #[laravel::test]
-async fn the_home_page_sends_guests_to_the_login_page(app: Application) {
-    app.get("/").await.assert_redirect_to("/login");
+async fn the_home_page_presents_the_product_to_guests(app: Application) {
+    app.get("/").await.assert_inertia().component("Welcome");
 }
 
 #[laravel::test]

@@ -28,7 +28,8 @@ interface StyleProps {
     children?: ReactNode;
 }
 
-function classes(variant: Variant, size: Size, className?: string) {
+/** Button styling for an element that can't be one of the components below, such as an external link. */
+export function buttonClasses(variant: Variant = 'primary', size: Size = 'md', className?: string) {
     return cx(
         'inline-flex items-center justify-center rounded-control font-medium transition-colors',
         'disabled:pointer-events-none disabled:opacity-50',
@@ -48,7 +49,7 @@ export function Button({
     ...props
 }: StyleProps & ButtonHTMLAttributes<HTMLButtonElement>) {
     return (
-        <button type={type} className={classes(variant, size, className)} {...props}>
+        <button type={type} className={buttonClasses(variant, size, className)} {...props}>
             {icon && <Icon icon={icon} />}
             {children}
         </button>
@@ -65,7 +66,7 @@ export function ButtonLink({
     href,
 }: StyleProps & { href: string; className?: string }) {
     return (
-        <Link href={href} className={classes(variant, size, className)}>
+        <Link href={href} className={buttonClasses(variant, size, className)}>
             {icon && <Icon icon={icon} />}
             {children}
         </Link>
