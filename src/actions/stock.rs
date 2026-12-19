@@ -5,6 +5,7 @@ use laravel::model::{create, update};
 use laravel::numeric::Decimal;
 use laravel::validation::invalid;
 
+use crate::actions::alerts;
 use crate::models::{Establishment, Product, StockMovement, StockMovementType, User};
 
 /// Goods received: whole cases of `pack_size` bottles plus loose units. A product sold by the
@@ -35,8 +36,13 @@ pub async fn sell(user: &User, product_id: i64, quantity: Decimal, reason: Strin
         .lock_for_update()
         .first_or_fail()
         .await?;
+    let before = product.stock_quantity.clone();
+    let after = before.clone() - quantity.clone();
 
-    record(user, &mut product, StockMovementType::Sale, -quantity, Some(reason)).await
+    let movement = record(user, &mut product, StockMovementType::Sale, -quantity, Some(reason)).await?;
+    alerts::watch_stock(user, &product, &before, &after).await?;
+
+    Ok(movement)
 }
 
 /// A line cancelled before the bar or the kitchen started on it goes back on the shelf.

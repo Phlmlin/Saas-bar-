@@ -13,5 +13,6 @@ mod rls;
 mod shifts;
 mod staffing;
 mod stock;
+mod supervision;
 mod tables;
 mod users;

@@ -12,3 +12,11 @@ pub struct ExampleEvent {
 pub struct ServiceUpdated {
     pub establishment_id: i64,
 }
+
+/// Figures the owner supervises changed in one of the organization's bars: a sale, a closing, an
+/// alert. Like `ServiceUpdated`, it carries no figure: the dashboard reloads what its user may see.
+#[derive(Event)]
+#[event(broadcast(private = "organizations.{organization_id}.supervision"))]
+pub struct SupervisionUpdated {
+    pub organization_id: i64,
+}
