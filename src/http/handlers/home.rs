@@ -1,15 +1,17 @@
 use laravel::auth::Auth;
+use laravel::inertia;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, dashboard, preparation, session, terrain};
+use crate::http::handlers::{admin, dashboard, preparation, terrain};
 use crate::models::{Role, User};
 
-/// Sends each account to its own space: the platform admin, the owner's and manager's
-/// supervision, or the floor screens for the rest of the staff.
+/// Shows the public presentation of the product to visitors, and sends each signed-in account
+/// to its own space: the platform admin, the owner's and manager's supervision, or the floor
+/// screens for the rest of the staff.
 #[laravel::auth::page(home)]
-pub async fn show(auth: Auth<User>) -> laravel::Result<Redirect> {
+pub async fn show(auth: Auth<User>) -> laravel::Result<Response> {
     let Some(user) = auth.user().await? else {
-        return Ok(redirect!(session::create));
+        return Ok(inertia::render("Welcome", ()).into_response());
     };
 
     Ok(match user.role {
@@ -17,5 +19,6 @@ pub async fn show(auth: Auth<User>) -> laravel::Result<Redirect> {
         Role::Owner | Role::Manager => redirect!(dashboard::show),
         Role::Cashier | Role::Server => redirect!(terrain::show),
         Role::Bar | Role::Kitchen => redirect!(preparation::show),
-    })
+    }
+    .into_response())
 }
