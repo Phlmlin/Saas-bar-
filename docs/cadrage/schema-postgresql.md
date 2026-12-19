@@ -87,7 +87,11 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 - `expected_mobile_money_xaf` : `BIGINT`
 - `expected_card_xaf` : `BIGINT`
 - `discrepancy_xaf` : `BIGINT` (`declared_total - expected_total`)
-- `opened_at`, `closed_at`
+- `closing_note` : `TEXT` (nullable, commentaire saisi à la clôture)
+- `opened_at`, `closed_at` : `TIMESTAMPTZ`
+- Montants déclarés, attendus, écart, commentaire et `closed_at` à `NULL` tant que le shift est `open`, tous renseignés (montants `>= 0`) une fois `closed` ; `opening_float_xaf >= 0`
+- Une seule caisse ouverte par établissement : `UNIQUE (establishment_id) WHERE status = 'open'`
+- Un shift `closed` est figé (trigger refusant `UPDATE` et `DELETE`) ; FK composite `(establishment_id, organization_id) -> establishments`, `UNIQUE (id, establishment_id, organization_id)` (cible de `orders.shift_id` et `payments.shift_id`)
 
 ### `tables`
 - `id`, `organization_id` (FK), `establishment_id` (FK)

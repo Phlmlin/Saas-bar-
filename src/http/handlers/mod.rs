@@ -6,6 +6,7 @@ pub mod establishments;
 pub mod home;
 pub mod organization;
 pub mod session;
+pub mod shifts;
 pub mod stock;
 pub mod subscription;
 pub mod tables;
