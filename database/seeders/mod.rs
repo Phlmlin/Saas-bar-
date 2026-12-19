@@ -5,7 +5,9 @@ use laravel::numeric::Decimal;
 
 use crate::actions::stock;
 
-use crate::models::{Category, Destination, Establishment, Organization, OrganizationStatus, Product, Role, User};
+use crate::models::{
+    Category, Destination, Establishment, Organization, OrganizationStatus, Product, Role, Table, User,
+};
 
 /// Demo accounts for local development; every password is `password`.
 #[seeder(default, without_events)]
@@ -58,7 +60,8 @@ pub async fn database() -> laravel::Result<()> {
     .await?;
 
     demo_catalog(&maquis).await?;
-    demo_stock(&maquis, &manager).await
+    demo_stock(&maquis, &manager).await?;
+    demo_floor_plan(&maquis).await
 }
 
 /// A few products of a typical maquis, with whole FCFA prices.
@@ -154,6 +157,38 @@ async fn demo_stock(establishment: &Establishment, manager: &User) -> laravel::R
         "Bouteille cassée au service".to_owned(),
     )
     .await?;
+
+    Ok(())
+}
+
+/// The floor plan of a maquis: an inside room, a terrace and two VIP tables.
+async fn demo_floor_plan(establishment: &Establishment) -> laravel::Result<()> {
+    let zones = [
+        (
+            "Salle",
+            (1..=6).map(|number| format!("Table {number}")).collect::<Vec<_>>(),
+            4,
+        ),
+        (
+            "Terrasse",
+            (7..=10).map(|number| format!("Table {number}")).collect(),
+            6,
+        ),
+        ("VIP", vec!["VIP 1".to_owned(), "VIP 2".to_owned()], 8),
+    ];
+
+    for (zone, names, capacity) in zones {
+        for name in names {
+            create!(Table {
+                organization_id: establishment.organization_id,
+                establishment_id: establishment.id,
+                name,
+                zone,
+                capacity: Some(capacity),
+            })
+            .await?;
+        }
+    }
 
     Ok(())
 }

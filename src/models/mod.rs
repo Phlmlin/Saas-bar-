@@ -8,6 +8,7 @@ mod promo_code;
 mod stock_movement;
 mod subscription;
 mod subscription_payment;
+mod table;
 mod user;
 
 pub use category::{Category, CategoryPolicy};
@@ -22,4 +23,5 @@ pub use subscription::{
     BillingCycle, GRACE_PERIOD_DAYS, Subscription, SubscriptionFactory, SubscriptionPolicy, SubscriptionStatus,
 };
 pub use subscription_payment::{SubscriptionPayment, SubscriptionPaymentMethod};
+pub use table::{SUGGESTED_ZONES, Table, TablePolicy, TableStatus};
 pub use user::{Role, TenantUsers, User, UserFactory, UserPolicy};
