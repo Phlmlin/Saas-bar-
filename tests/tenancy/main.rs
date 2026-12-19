@@ -6,6 +6,7 @@ mod fixtures;
 mod organization_access;
 mod organizations;
 mod pins;
+mod pos;
 mod rls;
 mod shifts;
 mod staffing;

@@ -1,6 +1,7 @@
 pub mod categories;
 pub mod inventories;
 pub mod losses;
+pub mod orders;
 pub mod products;
 pub mod purchases;
 pub mod shifts;

@@ -18,6 +18,8 @@ export interface Product {
     destination: Destination;
     stock_unit: string;
     pack_size: number;
+    /** Glasses served from one bottle for a product sold by the glass, else 1. */
+    doses_per_unit: number;
     /** NUMERIC(10, 2) values, sent as text to keep them exact. */
     stock_quantity: string;
     alert_threshold: string;

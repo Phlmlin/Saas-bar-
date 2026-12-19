@@ -1,5 +1,5 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { Armchair, Banknote, LockKeyhole, MonitorSmartphone, Users } from 'lucide-react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Armchair, Banknote, LockKeyhole, MonitorSmartphone, ShoppingBasket, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { AmountField } from '@/components/shifts/AmountField';
@@ -48,7 +48,12 @@ export default function TerrainHome({ tables, till }: Props) {
             {till && <TillCard till={till} />}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-lg font-semibold">Plan de salle</h1>
-                <Legend />
+                <div className="flex flex-wrap items-center gap-4">
+                    <Legend />
+                    <ButtonLink href="/pos" size="touch" icon={ShoppingBasket}>
+                        Caisse rapide
+                    </ButtonLink>
+                </div>
             </div>
             {tables.length === 0 ? (
                 <Card className="flex flex-1 items-center justify-center">
@@ -140,12 +145,13 @@ const dotStyles: Record<TableStatus, string> = {
     bill_requested: 'bg-warning',
 };
 
-/** Read-only for now: taking an order from a table comes with the point of sale. */
+/** Opens the till on the table: its running bill, or a new one there. */
 function TableTile({ table }: { table: DiningTable }) {
     return (
-        <div
+        <Link
+            href={`/pos?table=${table.id}`}
             className={cx(
-                'flex min-h-touch-lg flex-col justify-between gap-2 rounded-card border-2 p-3',
+                'flex min-h-touch-lg flex-col justify-between gap-2 rounded-card border-2 p-3 hover:brightness-125',
                 tileStyles[table.status],
             )}
         >
@@ -162,7 +168,7 @@ function TableTile({ table }: { table: DiningTable }) {
                     </span>
                 )}
             </span>
-        </div>
+        </Link>
     );
 }
 

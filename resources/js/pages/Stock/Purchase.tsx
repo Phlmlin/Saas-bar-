@@ -26,7 +26,16 @@ export default function StockPurchase({ establishment, products }: Props) {
     const [units, setUnits] = useState('');
     const product = products.find((candidate) => String(candidate.id) === productId);
     const packSize = product?.pack_size ?? 1;
-    const total = (Number(packs) || 0) * packSize + (Number(units) || 0);
+    // A product sold by the glass is stocked in glasses: each bottle received counts its doses.
+    const doses = product?.doses_per_unit ?? 1;
+    const perPack = packSize * doses;
+    const total = (Number(packs) || 0) * perPack + (Number(units) || 0);
+    const packLabel =
+        doses > 1
+            ? packSize > 1
+                ? `Casiers de ${packSize} bouteilles (${perPack} verres)`
+                : `Bouteilles de ${doses} verres`
+            : `Casiers de ${packSize}`;
 
     return (
         <>
@@ -49,9 +58,9 @@ export default function StockPurchase({ establishment, products }: Props) {
                                     error={errors.product_id}
                                 />
                             </div>
-                            {packSize > 1 && (
+                            {perPack > 1 && (
                                 <Field
-                                    label={`Casiers de ${packSize}`}
+                                    label={packLabel}
                                     name="packs"
                                     type="number"
                                     inputMode="numeric"
@@ -64,7 +73,13 @@ export default function StockPurchase({ establishment, products }: Props) {
                                 />
                             )}
                             <Field
-                                label={packSize > 1 ? 'Unités à l’unité' : 'Quantité reçue'}
+                                label={
+                                    perPack > 1
+                                        ? doses > 1
+                                            ? 'Verres à l’unité'
+                                            : 'Unités à l’unité'
+                                        : 'Quantité reçue'
+                                }
                                 name="units"
                                 type="number"
                                 inputMode="decimal"

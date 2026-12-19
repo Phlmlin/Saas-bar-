@@ -109,6 +109,7 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
   - `sale_price_xaf` : `BIGINT`, `cost_price_xaf` : `BIGINT`
   - `destination` : `enum('bar', 'kitchen', 'none')`
   - `stock_unit` : `TEXT` (bouteille, verre, plat), `pack_size` : `INTEGER` (ex. 12 ou 24 pour un casier)
+  - `doses_per_unit` : `INTEGER NOT NULL DEFAULT 1` (`1..1000`) : verres servis par bouteille pour un produit vendu au verre. Son stock est alors compté en verres : une bouteille reçue ajoute `doses_per_unit` verres, chaque verre vendu en retire un
   - `stock_quantity` : `NUMERIC(10, 2)`, `alert_threshold` : `NUMERIC(10, 2)`
   - `is_active` : `BOOLEAN DEFAULT true`
   - `created_at`, `updated_at` : `TIMESTAMPTZ`
@@ -119,23 +120,28 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 ### `orders` & `order_items`
 - `orders` :
   - `id`, `organization_id`, `establishment_id`, `shift_id` (FK), `table_id` (FK, nullable pour comptoir), `server_id` (FK -> `users.id`)
-  - `order_number` : `TEXT` (numéro journalier lisible)
+  - `order_number` : `TEXT` (numéro lisible, recommence à `001` à chaque session de caisse ; `UNIQUE (shift_id, order_number)`)
   - `status` : `enum('open', 'sent', 'ready', 'served', 'paid', 'cancelled')`
-  - `subtotal_xaf`, `discount_xaf`, `total_xaf` : `BIGINT`
+  - `subtotal_xaf`, `discount_xaf`, `total_xaf` : `BIGINT` (`>= 0`, `total = subtotal - discount`), calculés côté serveur depuis les prix du catalogue
   - `offline_client_id` : `UUID` (clé d'idempotence pour la synchronisation hors-ligne)
   - `created_at`, `updated_at`
+  - FK composites `(shift_id, establishment_id, organization_id) -> shifts` et `(table_id, establishment_id, organization_id) -> tables`, `UNIQUE (id, establishment_id, organization_id)` (cible de `order_items` et `payments`)
+  - Une seule commande non réglée par table : `UNIQUE (table_id) WHERE table_id IS NOT NULL AND status NOT IN ('paid', 'cancelled')`
 - `order_items` :
-  - `id`, `order_id` (FK), `product_id` (FK)
-  - `quantity` : `INTEGER`, `unit_price_xaf` : `BIGINT`, `total_xaf` : `BIGINT`
+  - `id`, `organization_id`, `establishment_id`, `order_id` (FK), `product_id` (FK)
+  - `quantity` : `INTEGER` (`>= 1`), `unit_price_xaf` : `BIGINT`, `total_xaf` : `BIGINT` (`= quantity * unit_price_xaf`)
   - `prep_status` : `enum('pending', 'preparing', 'ready', 'served', 'cancelled')`
   - `cancelled_by_user_id` (FK, nullable), `approved_by_manager_id` (FK, nullable), `cancellation_reason` (`TEXT`, nullable)
+  - `created_at`, `updated_at` (chronomètre des écrans Bar / Cuisine)
+  - FK composites vers `orders` et `products` sur `(…, establishment_id, organization_id)`
 
-### `payments` *(Enregistrement uniquement — aucun paiement en ligne client)*
+### `payments` *(Enregistrement uniquement — aucun paiement en ligne client — ajout uniquement)*
 - `id`, `organization_id`, `establishment_id`, `order_id` (FK), `shift_id` (FK), `recorded_by_user_id` (FK)
 - `method` : `enum('cash', 'airtel_money', 'moov_money', 'card', 'tab')`
-- `amount_xaf` : `BIGINT` *(plusieurs lignes possibles par commande pour le paiement mixte)*
+- `amount_xaf` : `BIGINT` (`> 0`) *(deux lignes au plus par commande pour le paiement mixte ; leur somme égale `orders.total_xaf`)*
 - `reference` : `TEXT` (nullable)
 - `created_at`
+- `shift_id` est la caisse ouverte au moment de l'encaissement ; FK composites vers `orders` et `shifts`. Trigger refusant `UPDATE`, `DELETE` et `TRUNCATE`
 
 ### `stock_movements` *(Append-only)*
 - `id`, `organization_id`, `establishment_id`, `product_id` (FK), `user_id` (FK)

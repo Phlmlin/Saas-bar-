@@ -107,13 +107,34 @@ clôtures (`/shifts`, `/establishments/{id}/shifts`, `/shifts/{id}`).
 La clôture (`/shifts/{id}/closure`) est à l'aveugle : l'écran ne reçoit ni montant attendu ni fond
 de caisse, et `/terrain` dit seulement si la caisse est ouverte. `actions::shifts::close` verrouille
 le shift, calcule les montants attendus côté serveur puis l'écart (`total déclaré - total
-attendu`). Pour l'instant, l'attendu en espèces vaut le fond de caisse ; la caisse POS y ajoutera
-les `payments` du shift. Un shift clôturé est figé par le trigger `shifts_closed_are_final`, et le
+attendu`). L'attendu en espèces vaut le fond de caisse plus les paiements en espèces du shift. Un shift clôturé est figé par le trigger `shifts_closed_are_final`, et le
 rôle applicatif n'a pas `DELETE`.
 
 Une organisation en lecture seule peut encore clôturer une caisse ouverte avant l'expiration
 (middleware `ensure_organization_reachable`, qui ne bloque que la suspension), mais n'en ouvre pas
 de nouvelle.
+
+## Caisse rapide (POS)
+
+`orders`, `order_items` et `payments` portent `organization_id` et `establishment_id` (le cadrage
+ne les donnait pas à `order_items` : ajoutés pour la RLS et les FK composites). La caisse (`/pos`)
+est réservée au caissier, au serveur et au gérant de leur site ; le bar et la cuisine reçoivent
+`403`, une autre organisation `404`.
+
+`actions::orders` fait foi pour les montants : chaque ligne est tarifée depuis le catalogue, les
+totaux sont calculés côté serveur, chaque vente crée un mouvement `sale` (le stock peut passer en
+négatif, l'alerte de seuil le signale). Chaque action tourne dans un savepoint : une ligne refusée
+n'écrit rien, même si la transaction de la requête est validée sur un `422`.
+
+Doubles écritures : une nouvelle commande porte `offline_client_id`, généré par le serveur à
+l'affichage de la caisse et renvoyé tel quel ; un rejeu renvoie la commande existante (verrou sur la
+caisse ouverte, index unique `(establishment_id, offline_client_id)` en dernier filet). Une tournée
+ajoutée envoie `known_items`, le nombre de lignes affichées : un second envoi voit un autre nombre et
+reçoit un `422`. L'encaissement verrouille la commande et refuse une commande déjà réglée ; les
+paiements (un moyen, ou deux pour un paiement mixte) doivent égaler le total. Les ventes et la
+clôture verrouillent la même ligne `shifts`, donc ne s'entremêlent pas ; l'attendu de clôture
+additionne les `payments` du shift (espèces, Airtel + Moov, carte ; l'ardoise n'est pas de
+l'argent en caisse).
 
 ## Isolation côté serveur
 

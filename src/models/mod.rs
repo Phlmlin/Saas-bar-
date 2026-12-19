@@ -1,6 +1,8 @@
 mod category;
 mod establishment;
+mod order;
 mod organization;
+mod payment;
 mod plan;
 mod platform_audit_log;
 mod product;
@@ -14,7 +16,9 @@ mod user;
 
 pub use category::{Category, CategoryPolicy};
 pub use establishment::{Establishment, EstablishmentFactory, EstablishmentPolicy};
+pub use order::{Order, OrderItem, OrderPolicy, OrderStatus, PrepStatus, serves_guests};
 pub use organization::{Organization, OrganizationFactory, OrganizationPolicy, OrganizationStatus};
+pub use payment::{Payment, PaymentMethod};
 pub use plan::{Plan, PlanFactory};
 pub use platform_audit_log::PlatformAuditLog;
 pub use product::{Destination, Product, ProductPolicy, STOCK_UNITS, normalize_sku};

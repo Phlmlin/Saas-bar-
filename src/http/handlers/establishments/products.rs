@@ -40,6 +40,12 @@ pub struct StoreProduct {
     )]
     pub pack_size: i32,
     #[validate(
+        required.message("Indiquez le nombre de verres par bouteille."),
+        min_value(1).message("Une bouteille sert au moins un verre."),
+        max_value(1000).message("Le nombre de verres par bouteille est trop élevé.")
+    )]
+    pub doses_per_unit: i32,
+    #[validate(
         min_value(0).message("Le seuil d'alerte ne peut pas être négatif."),
         max_value(99_999_999).message("Le seuil d'alerte est trop élevé.")
     )]
@@ -77,6 +83,12 @@ pub struct UpdateProduct {
         min_value(1).message("Le conditionnement compte au moins une unité.")
     )]
     pub pack_size: i32,
+    #[validate(
+        required.message("Indiquez le nombre de verres par bouteille."),
+        min_value(1).message("Une bouteille sert au moins un verre."),
+        max_value(1000).message("Le nombre de verres par bouteille est trop élevé.")
+    )]
+    pub doses_per_unit: i32,
     #[validate(
         min_value(0).message("Le seuil d'alerte ne peut pas être négatif."),
         max_value(99_999_999).message("Le seuil d'alerte est trop élevé.")

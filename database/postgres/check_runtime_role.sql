@@ -27,7 +27,9 @@ BEGIN
 
     IF (SELECT count(*) FROM organizations) + (SELECT count(*) FROM establishments)
         + (SELECT count(*) FROM users) + (SELECT count(*) FROM subscription_payments)
-        + (SELECT count(*) FROM categories) + (SELECT count(*) FROM products) > 0 THEN
+        + (SELECT count(*) FROM categories) + (SELECT count(*) FROM products)
+        + (SELECT count(*) FROM shifts) + (SELECT count(*) FROM orders)
+        + (SELECT count(*) FROM order_items) + (SELECT count(*) FROM payments) > 0 THEN
         RAISE EXCEPTION 'Des lignes de tenant sont visibles sans contexte';
     END IF;
 
