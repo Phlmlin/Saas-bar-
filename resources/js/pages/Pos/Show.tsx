@@ -1,11 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BadgePercent, Ban, BellRing, Minus, Plus, Receipt, Send, Trash2, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { Correction } from '@/components/pos/CorrectionDialog';
 import { CorrectionDialog } from '@/components/pos/CorrectionDialog';
 import { PaymentDialog } from '@/components/pos/PaymentDialog';
+import { PendingOrders } from '@/components/pos/PendingOrders';
 import { Badge } from '@/components/ui/Badge';
 import { Banner } from '@/components/ui/Banner';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -13,8 +14,10 @@ import { Card } from '@/components/ui/Card';
 import { cx } from '@/components/ui/cx';
 import { Icon } from '@/components/ui/Icon';
 import { useCanWrite } from '@/hooks/useCanWrite';
+import { useOnline } from '@/hooks/usePendingOrders';
 import TerrainLayout from '@/layouts/TerrainLayout';
 import { formatXaf } from '@/lib/format';
+import { enqueue, uuid } from '@/lib/offline';
 import type { Category } from '@/types/catalog';
 import type { Approver, MenuItem, RunningOrder, Ticket } from '@/types/pos';
 import { orderStatuses, prepStatuses } from '@/types/pos';
@@ -67,6 +70,13 @@ export default function PosShow(props: Props) {
     const [sending, setSending] = useState(false);
     const [paying, setPaying] = useState(false);
     const [correction, setCorrection] = useState<Correction | null>(null);
+    // The key of the next new bill: the server's, or a fresh one once a bill was queued offline.
+    const [orderKey, setOrderKey] = useState(new_order_key);
+    const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
+    const userId = usePage().props.auth.user?.id;
+    const online = useOnline();
+
+    useEffect(() => setOrderKey(new_order_key), [new_order_key]);
 
     const byId = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
     const visible = products.filter((product) => category === null || product.category_id === category);
@@ -97,19 +107,67 @@ export default function PosShow(props: Props) {
 
     function send() {
         const lines = [...round.entries()].map(([product_id, quantity]) => ({ product_id, quantity }));
-        const [url, data] = ticket
-            ? [`/orders/${ticket.id}/items`, { known_items: ticket.lines.length, lines }]
-            : [
-                  `/establishments/${establishment.id}/orders`,
-                  { offline_client_id: new_order_key, table_id: tableId, lines },
-              ];
+        setOfflineNotice(null);
+        if (ticket) {
+            if (!navigator.onLine) {
+                setOfflineNotice('Réseau indisponible : la tournée sera possible au retour du réseau.');
+                return;
+            }
+            router.post(
+                `/orders/${ticket.id}/items`,
+                { known_items: ticket.lines.length, lines },
+                {
+                    preserveScroll: true,
+                    onStart: () => setSending(true),
+                    onFinish: () => setSending(false),
+                    onSuccess: () => setRound(new Map()),
+                },
+            );
+            return;
+        }
 
-        router.post(url, data, {
-            preserveScroll: true,
-            onStart: () => setSending(true),
-            onFinish: () => setSending(false),
-            onSuccess: () => setRound(new Map()),
+        if (!navigator.onLine) {
+            void queue(lines);
+            return;
+        }
+        router.post(
+            `/establishments/${establishment.id}/orders`,
+            { offline_client_id: orderKey, table_id: tableId, lines },
+            {
+                preserveScroll: true,
+                onStart: () => setSending(true),
+                onFinish: () => setSending(false),
+                onSuccess: () => setRound(new Map()),
+                // The request may have reached the server: the same key makes the replay harmless.
+                onNetworkError: () => {
+                    void queue(lines);
+                    return false;
+                },
+            },
+        );
+    }
+
+    async function queue(lines: { product_id: number; quantity: number }[]) {
+        if (userId === undefined) {
+            return;
+        }
+        await enqueue({
+            offline_client_id: orderKey,
+            user_id: userId,
+            establishment_id: establishment.id,
+            table_id: tableId,
+            table_name: tableName(tableId) ?? null,
+            lines,
+            total_xaf: roundTotal,
+            created_at: new Date().toISOString(),
+            error: null,
         });
+        setOrderKey(uuid());
+        setRound(new Map());
+        setTableId(null);
+        setOfflineNotice(
+            'Réseau indisponible : la commande est gardée sur cet appareil et sera envoyée automatiquement au retour du réseau.',
+        );
     }
 
     function startNewBill() {
@@ -121,6 +179,14 @@ export default function PosShow(props: Props) {
     return (
         <>
             <Head title="Caisse" />
+            {offlineNotice && <Banner tone="warning">{offlineNotice}</Banner>}
+            {!online && !offlineNotice && (
+                <Banner tone="warning" title="Hors-ligne">
+                    Les nouvelles commandes sont gardées sur cet appareil et envoyées au retour du réseau. Tournées,
+                    encaissements et corrections attendent le réseau.
+                </Banner>
+            )}
+            <PendingOrders />
             {!till_open && (
                 <Banner
                     tone="warning"

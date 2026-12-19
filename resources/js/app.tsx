@@ -2,9 +2,11 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { echo } from '@inertiajs/react/echo';
 
+import { registerServiceWorker } from '@/lib/offline';
 import { realtimeEnabled, setUpRealtime } from '@/lib/realtime';
 
 setUpRealtime();
+registerServiceWorker();
 
 void createInertiaApp({
     serverHead: true,

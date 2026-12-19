@@ -4,6 +4,7 @@ mod corrections;
 mod database;
 mod establishments;
 mod fixtures;
+mod offline;
 mod organization_access;
 mod organizations;
 mod pins;
