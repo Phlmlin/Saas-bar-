@@ -1,4 +1,4 @@
-import { BookOpen, Building2, CreditCard, LayoutDashboard, Landmark, Store, Users } from 'lucide-react';
+import { BookOpen, Building2, CreditCard, LayoutDashboard, Landmark, Store, Users, Warehouse } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { AuthUser, Tenant } from '@/types';
@@ -26,6 +26,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Établissements', href: '/establishments', icon: Store },
                 { label: 'Équipe', href: '/users', icon: Users },
                 { label: 'Catalogue', href: '/catalog', icon: BookOpen },
+                { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
             ];
@@ -36,6 +37,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 ...(site ? [{ label: 'Mon établissement', href: `/establishments/${site}`, icon: Store }] : []),
                 { label: 'Équipe', href: '/users', icon: Users },
                 { label: 'Catalogue', href: '/catalog', icon: BookOpen },
+                { label: 'Stocks', href: '/stock', icon: Warehouse },
             ];
         }
         default:
@@ -48,10 +50,14 @@ export function isCurrent(currentUrl: string, href: string): boolean {
     if (href === '/admin') {
         return path === '/admin';
     }
-    // The catalog of a site lives under its establishment's URL.
+    // The catalog and the stock of a site live under its establishment's URL.
     const inCatalog = /^\/establishments\/\d+\/products(\/|$)|^\/products\//.test(path);
+    const inStock = /^\/establishments\/\d+\/(stock-movements|purchases|losses|inventories)(\/|$)/.test(path);
     if (href === '/catalog') {
         return inCatalog || path === href;
     }
-    return !inCatalog && (path === href || path.startsWith(`${href}/`));
+    if (href === '/stock') {
+        return inStock || path === href;
+    }
+    return !inCatalog && !inStock && (path === href || path.startsWith(`${href}/`));
 }

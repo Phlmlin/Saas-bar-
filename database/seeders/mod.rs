@@ -1,6 +1,9 @@
 use laravel::config::app::Environment;
 use laravel::db::seeder;
 use laravel::model::create;
+use laravel::numeric::Decimal;
+
+use crate::actions::stock;
 
 use crate::models::{Category, Destination, Establishment, Organization, OrganizationStatus, Product, Role, User};
 
@@ -43,7 +46,7 @@ pub async fn database() -> laravel::Result<()> {
         email: "owner@example.com",
     })
     .await?;
-    create!(User::factory().working_at(&maquis, Role::Manager) {
+    let manager = create!(User::factory().working_at(&maquis, Role::Manager) {
         name: "Paul Gérant",
         email: "manager@example.com",
     })
@@ -54,7 +57,8 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    demo_catalog(&maquis).await
+    demo_catalog(&maquis).await?;
+    demo_stock(&maquis, &manager).await
 }
 
 /// A few products of a typical maquis, with whole FCFA prices.
@@ -94,6 +98,12 @@ async fn demo_catalog(establishment: &Establishment) -> laravel::Result<()> {
         .await?;
 
         for &(name, sale_price_xaf, cost_price_xaf, pack_size) in products {
+            // Drinks warn below two cases; dishes are cooked to order and not watched.
+            let alert_threshold = if stock_unit == "bouteille" {
+                Decimal::from(pack_size * 2)
+            } else {
+                Decimal::from(0)
+            };
             create!(Product {
                 organization_id: establishment.organization_id,
                 establishment_id: establishment.id,
@@ -104,12 +114,56 @@ async fn demo_catalog(establishment: &Establishment) -> laravel::Result<()> {
                 destination,
                 stock_unit,
                 pack_size,
+                alert_threshold,
             })
             .await?;
         }
     }
 
     Ok(())
+}
+
+/// A first delivery of drinks, then a broken bottle, so the stock pages have something to show.
+async fn demo_stock(establishment: &Establishment, manager: &User) -> laravel::Result<()> {
+    let deliveries = [
+        ("Régab 65 cl", 4),
+        ("Castel 65 cl", 2),
+        ("33 Export", 1),
+        ("Coca-Cola 33 cl", 1),
+        ("Eau minérale 1,5 l", 3),
+    ];
+    for (name, packs) in deliveries {
+        let product = demo_product(establishment, name).await?;
+        stock::purchase(
+            manager,
+            establishment,
+            product.id,
+            packs,
+            Decimal::from(0),
+            Some("Livraison fournisseur".to_owned()),
+        )
+        .await?;
+    }
+
+    let castel = demo_product(establishment, "Castel 65 cl").await?;
+    stock::lose(
+        manager,
+        establishment,
+        castel.id,
+        Decimal::from(1),
+        "Bouteille cassée au service".to_owned(),
+    )
+    .await?;
+
+    Ok(())
+}
+
+async fn demo_product(establishment: &Establishment, name: &str) -> laravel::Result<Product> {
+    Product::query()
+        .filter(Product::establishment_id.eq(establishment.id))
+        .filter(Product::name.eq(name))
+        .first_or_fail()
+        .await
 }
 
 pub fn allows_demo_accounts(environment: &Environment) -> bool {

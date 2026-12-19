@@ -4,8 +4,8 @@ use laravel::routing::resource;
 
 use crate::http::handlers::admin::{self, organizations};
 use crate::http::handlers::{
-    catalog, current_establishment, dashboard, establishments, home, organization, session, subscription, terrain,
-    users,
+    catalog, current_establishment, dashboard, establishments, home, organization, session, stock, subscription,
+    terrain, users,
 };
 use crate::http::middleware::{ensure_organization_access, ensure_super_admin, ensure_tenant_user};
 
@@ -34,6 +34,11 @@ pub fn routes(route: &mut Router) {
                 resource!(catalog::{show}).single();
                 resource!(establishments::categories::{store, update, destroy}).shallow();
                 resource!(establishments::products::{index, create, store, edit, update}).shallow();
+                resource!(stock::{show}).single();
+                resource!(establishments::stock_movements::{index});
+                resource!(establishments::purchases::{create, store});
+                resource!(establishments::losses::{create, store});
+                resource!(establishments::inventories::{create, store});
             });
         });
 

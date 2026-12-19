@@ -6,6 +6,7 @@ pub mod establishments;
 pub mod home;
 pub mod organization;
 pub mod session;
+pub mod stock;
 pub mod subscription;
 pub mod terrain;
 pub mod users;

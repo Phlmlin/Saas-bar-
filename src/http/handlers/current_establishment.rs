@@ -11,6 +11,21 @@ pub struct SelectEstablishment {
     pub establishment_id: Option<i64>,
 }
 
+/// The site an owner or a manager is working on: the one the owner picked, or the manager's own.
+/// `None` when an owner is still looking at all of their sites.
+pub async fn selected(user: &User, session: &Session) -> laravel::Result<Option<Establishment>> {
+    let selected = if user.is_owner() {
+        session.get::<i64>(SESSION_KEY)
+    } else {
+        user.establishment_id
+    };
+
+    Ok(match selected {
+        Some(id) => Establishment::find(id).await?.filter(|site| site.is_visible_to(user)),
+        None => None,
+    })
+}
+
 /// Staff stay on their own site, so only an owner switches between sites.
 pub async fn update(
     Authenticated(user): Authenticated<User>,
