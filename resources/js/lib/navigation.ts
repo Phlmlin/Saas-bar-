@@ -6,6 +6,7 @@ import {
     ChefHat,
     CreditCard,
     LayoutDashboard,
+    NotebookPen,
     ShieldAlert,
     Landmark,
     Store,
@@ -42,6 +43,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
+                { label: 'Ardoises', href: '/customer-tabs', icon: NotebookPen },
                 { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
@@ -56,6 +58,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
+                { label: 'Ardoises', href: '/customer-tabs', icon: NotebookPen },
                 { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
                 { label: 'Bar et cuisine', href: '/preparation', icon: ChefHat },
             ];
@@ -87,5 +90,11 @@ export function isCurrent(currentUrl: string, href: string): boolean {
     if (href === '/shifts') {
         return inShifts || path === href || path.startsWith('/shifts/');
     }
-    return !inCatalog && !inStock && !inTables && !inShifts && (path === href || path.startsWith(`${href}/`));
+    const inTabs = /^\/establishments\/\d+\/customer-tabs(\/|$)/.test(path);
+    if (href === '/customer-tabs') {
+        return inTabs || path === href || path.startsWith('/customer-tabs/');
+    }
+    return (
+        !inCatalog && !inStock && !inTables && !inShifts && !inTabs && (path === href || path.startsWith(`${href}/`))
+    );
 }

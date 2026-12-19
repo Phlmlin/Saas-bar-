@@ -10,7 +10,8 @@ use laravel::numeric::Decimal;
 use laravel::str::Uuid;
 use laravel::validation::invalid;
 
-use crate::actions::{shifts, stock};
+use crate::actions::pin::{self, Approval};
+use crate::actions::{shifts, stock, tabs};
 use crate::events::{ServiceUpdated, SupervisionUpdated};
 use crate::models::{
     Destination, Establishment, Order, OrderItem, OrderStatus, Payment, PaymentMethod, PrepStatus, Product, Shift,
@@ -31,6 +32,8 @@ pub struct Tender {
     pub method: PaymentMethod,
     pub amount_xaf: i64,
     pub reference: Option<String>,
+    /// The tab a part paid by « Ardoise » goes on.
+    pub customer_tab_id: Option<i64>,
 }
 
 /// Opens a bill with its first round. Sending the same `offline_client_id` again returns the bill
@@ -125,20 +128,37 @@ pub async fn add_round(user: &User, order: &mut Order, known_items: u64, lines: 
 }
 
 /// Records how the bill was paid: one method, or two for a split payment. The parts must add up
-/// to the total the server worked out; a bill already paid is refused.
-pub async fn settle(user: &User, order: &mut Order, tenders: Vec<Tender>) -> laravel::Result<()> {
+/// to the total the server worked out; a bill already paid is refused. A part put on a customer's
+/// tab may go beyond its limit only with `override_approval`, a manager's PIN.
+pub async fn settle(
+    user: &User,
+    order: &mut Order,
+    tenders: Vec<Tender>,
+    override_approval: Option<&Approval>,
+) -> laravel::Result<()> {
     if tenders.is_empty() || tenders.len() > 2 {
         invalid!(payments => "Choisissez un ou deux moyens de paiement.");
     }
     if tenders.len() == 2 && tenders[0].method == tenders[1].method {
         invalid!(payments => "Un paiement mixte répartit le total sur deux moyens différents.");
     }
-    if tenders.iter().any(|tender| tender.method == PaymentMethod::Tab) {
-        invalid!(payments => "L'ardoise n'est pas encore disponible à la caisse.");
+    if tenders
+        .iter()
+        .any(|tender| tender.method == PaymentMethod::Tab && tender.customer_tab_id.is_none())
+    {
+        invalid!(payments => "Choisissez l'ardoise du client.");
     }
     if tenders.iter().any(|tender| tender.amount_xaf <= 0) {
         invalid!(payments => "Chaque montant encaissé doit être positif.");
     }
+    let on_tab = tenders.iter().any(|tender| tender.method == PaymentMethod::Tab);
+    // Checked before the savepoint, so a wrong PIN stays in the journal when the payment is refused.
+    let approved_by = match override_approval {
+        Some(approval) if on_tab => {
+            Some(pin::approve(user, order.establishment_id, approval, "tab.limit_override").await?)
+        }
+        _ => None,
+    };
 
     db::transaction(async |_| {
         *order = locked_order(order.id).await?;
@@ -157,6 +177,9 @@ pub async fn settle(user: &User, order: &mut Order, tenders: Vec<Tender>) -> lar
         }
 
         for tender in tenders {
+            if let (PaymentMethod::Tab, Some(customer_tab_id)) = (tender.method, tender.customer_tab_id) {
+                tabs::charge(user, order, &shift, customer_tab_id, tender.amount_xaf, approved_by).await?;
+            }
             create!(Payment {
                 organization_id: order.organization_id,
                 establishment_id: order.establishment_id,

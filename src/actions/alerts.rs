@@ -11,11 +11,12 @@ use crate::events::SupervisionUpdated;
 use crate::models::{AuditLog, Product, User};
 
 /// Journal actions shown to the owner as alerts.
-pub const ALERTS: [&str; 4] = [
+pub const ALERTS: [&str; 5] = [
     "shift.discrepancy",
     "cancellations.repeated",
     "stock.critical",
     "pin.refused",
+    "tab.limit_override",
 ];
 
 /// Cancellations by one staff member during a till session that raise an alert.

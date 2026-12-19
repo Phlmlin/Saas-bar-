@@ -6,8 +6,8 @@ use laravel::time::Timestamp;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::actions::alerts;
 use crate::actions::audit::Entry;
+use crate::actions::{alerts, tabs};
 use crate::events::SupervisionUpdated;
 
 use crate::models::{Establishment, Payment, PaymentMethod, Shift, ShiftStatus, User};
@@ -139,16 +139,23 @@ impl Expected {
     }
 }
 
-/// The float plus what the till recorded, by payment family. A tab is a credit, not money in the
-/// drawer, so it is left out.
+/// The float plus what the till recorded, by payment family, with the money paid back on tabs.
+/// A bill put on a tab is a credit, not money in the drawer, so it is left out.
 async fn expected_amounts(shift: &Shift) -> laravel::Result<Expected> {
     let payments = Payment::query().filter(Payment::shift_id.eq(shift.id)).get().await?;
+    let repayments = tabs::repayments_of(shift).await?;
     let total = |methods: &[PaymentMethod]| -> i64 {
-        payments
+        let paid: i64 = payments
             .iter()
             .filter(|payment| methods.contains(&payment.method))
             .map(|payment| payment.amount_xaf)
-            .sum()
+            .sum();
+        let repaid: i64 = repayments
+            .iter()
+            .filter(|repayment| repayment.payment_method.is_some_and(|method| methods.contains(&method)))
+            .map(|repayment| repayment.amount_xaf)
+            .sum();
+        paid + repaid
     };
 
     Ok(Expected {

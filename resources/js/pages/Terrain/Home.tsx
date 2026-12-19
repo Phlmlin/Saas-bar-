@@ -1,5 +1,14 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Armchair, Banknote, ChefHat, LockKeyhole, MonitorSmartphone, ShoppingBasket, Users } from 'lucide-react';
+import {
+    Armchair,
+    Banknote,
+    ChefHat,
+    LockKeyhole,
+    MonitorSmartphone,
+    NotebookPen,
+    ShoppingBasket,
+    Users,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { AmountField } from '@/components/shifts/AmountField';
@@ -53,6 +62,9 @@ export default function TerrainHome({ tables, till }: Props) {
                 <h1 className="text-lg font-semibold">Plan de salle</h1>
                 <div className="flex flex-wrap items-center gap-4">
                     <Legend />
+                    <ButtonLink href="/customer-tabs" variant="secondary" size="touch" icon={NotebookPen}>
+                        Ardoises
+                    </ButtonLink>
                     <ButtonLink href="/pos" size="touch" icon={ShoppingBasket}>
                         Caisse rapide
                     </ButtonLink>
