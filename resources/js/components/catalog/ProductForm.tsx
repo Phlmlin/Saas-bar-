@@ -109,7 +109,21 @@ export function ProductForm({ action, method, categories, stockUnits, product }:
                         required
                         defaultValue={product?.pack_size ?? 1}
                         error={errors.pack_size}
-                        hint="Unités par casier ou carton, par exemple 12 ou 24."
+                        hint="Bouteilles ou unités par casier ou carton, par exemple 12 ou 24."
+                        className="tabular-nums"
+                    />
+                    <Field
+                        label="Verres par bouteille"
+                        name="doses_per_unit"
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={1000}
+                        step={1}
+                        required
+                        defaultValue={product?.doses_per_unit ?? 1}
+                        error={errors.doses_per_unit}
+                        hint="Pour un produit vendu au verre : chaque bouteille reçue ajoute ce nombre de verres au stock. Sinon, 1."
                         className="tabular-nums"
                     />
                     <Field

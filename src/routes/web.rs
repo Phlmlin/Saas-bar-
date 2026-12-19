@@ -4,7 +4,7 @@ use laravel::routing::resource;
 
 use crate::http::handlers::admin::{self, organizations};
 use crate::http::handlers::{
-    catalog, current_establishment, dashboard, establishments, home, organization, session, shifts, stock,
+    catalog, current_establishment, dashboard, establishments, home, orders, organization, pos, session, shifts, stock,
     subscription, tables, terrain, users,
 };
 use crate::http::middleware::{
@@ -50,6 +50,11 @@ pub fn routes(route: &mut Router) {
                 resource!(establishments::tables::{index, store, update, destroy}).shallow();
                 resource!(shifts::{index, show});
                 resource!(establishments::shifts::{index, store});
+                resource!(pos::{show}).single();
+                resource!(establishments::orders::{store});
+                resource!(orders::items::{store});
+                resource!(orders::payments::{store});
+                resource!(orders::bill_request::{store}).single();
             });
         });
 

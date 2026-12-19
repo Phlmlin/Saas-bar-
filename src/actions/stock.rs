@@ -7,7 +7,8 @@ use laravel::validation::invalid;
 
 use crate::models::{Establishment, Product, StockMovement, StockMovementType, User};
 
-/// Goods received: whole cases of `pack_size` units plus loose units.
+/// Goods received: whole cases of `pack_size` bottles plus loose units. A product sold by the
+/// glass is stocked in glasses, so each bottle of its cases counts `doses_per_unit` of them.
 pub async fn purchase(
     user: &User,
     establishment: &Establishment,
@@ -17,12 +18,25 @@ pub async fn purchase(
     reason: Option<String>,
 ) -> laravel::Result<StockMovement> {
     let mut product = locked_product(establishment, product_id, "product_id").await?;
-    let quantity = Decimal::from(packs) * Decimal::from(product.pack_size) + units;
+    let per_pack = i64::from(product.pack_size) * i64::from(product.doses_per_unit);
+    let quantity = Decimal::from(i64::from(packs) * per_pack) + units;
     if quantity <= Decimal::from(0) {
         invalid!(units => "Saisissez la quantité reçue.");
     }
 
     record(user, &mut product, StockMovementType::Purchase, quantity, reason).await
+}
+
+/// A sale from the till. Unlike a loss it may take the stock below zero: the guest is served
+/// first, and the stock alert tells the manager to count.
+pub async fn sell(user: &User, product_id: i64, quantity: Decimal, reason: String) -> laravel::Result<StockMovement> {
+    let mut product = Product::query()
+        .filter(Product::id.eq(product_id))
+        .lock_for_update()
+        .first_or_fail()
+        .await?;
+
+    record(user, &mut product, StockMovementType::Sale, -quantity, Some(reason)).await
 }
 
 /// Breakage, spoilage or theft. It may never take the stock below zero.

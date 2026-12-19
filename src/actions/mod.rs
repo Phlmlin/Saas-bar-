@@ -1,5 +1,6 @@
 pub mod audit;
 pub mod establishments;
+pub mod orders;
 pub mod pin;
 pub mod shifts;
 pub mod stock;

@@ -5,7 +5,7 @@ use laravel::model::{create, update};
 use laravel::time::Timestamp;
 use laravel::validation::invalid;
 
-use crate::models::{Establishment, Shift, ShiftStatus, User};
+use crate::models::{Establishment, Payment, PaymentMethod, Shift, ShiftStatus, User};
 
 /// What the cashier counted, by payment family, before seeing any expected amount.
 pub struct Count {
@@ -20,6 +20,17 @@ pub async fn open_shift_of(establishment_id: i64) -> laravel::Result<Option<Shif
     Shift::query()
         .filter(Shift::establishment_id.eq(establishment_id))
         .filter(Shift::status.eq(ShiftStatus::Open))
+        .first()
+        .await
+}
+
+/// The shift open on a site, locked until the end of the transaction so the site's sales and
+/// its closing never interleave.
+pub async fn locked_open_shift_of(establishment_id: i64) -> laravel::Result<Option<Shift>> {
+    Shift::query()
+        .filter(Shift::establishment_id.eq(establishment_id))
+        .filter(Shift::status.eq(ShiftStatus::Open))
+        .lock_for_update()
         .first()
         .await
 }
@@ -58,7 +69,7 @@ pub async fn close(shift: &mut Shift, count: Count) -> laravel::Result<()> {
         invalid!(shift => "Cette caisse est déjà clôturée.");
     }
 
-    let expected = expected_amounts(&current);
+    let expected = expected_amounts(&current).await?;
     let declared_total = count.cash_xaf + count.mobile_money_xaf + count.card_xaf;
     let discrepancy = declared_total - expected.total();
     let note = count
@@ -94,11 +105,21 @@ impl Expected {
     }
 }
 
-// TODO(caisse POS): add the shift's recorded payments by method once `payments` exists.
-fn expected_amounts(shift: &Shift) -> Expected {
-    Expected {
-        cash_xaf: shift.opening_float_xaf,
-        mobile_money_xaf: 0,
-        card_xaf: 0,
-    }
+/// The float plus what the till recorded, by payment family. A tab is a credit, not money in the
+/// drawer, so it is left out.
+async fn expected_amounts(shift: &Shift) -> laravel::Result<Expected> {
+    let payments = Payment::query().filter(Payment::shift_id.eq(shift.id)).get().await?;
+    let total = |methods: &[PaymentMethod]| -> i64 {
+        payments
+            .iter()
+            .filter(|payment| methods.contains(&payment.method))
+            .map(|payment| payment.amount_xaf)
+            .sum()
+    };
+
+    Ok(Expected {
+        cash_xaf: shift.opening_float_xaf + total(&[PaymentMethod::Cash]),
+        mobile_money_xaf: total(&[PaymentMethod::AirtelMoney, PaymentMethod::MoovMoney]),
+        card_xaf: total(&[PaymentMethod::Card]),
+    })
 }

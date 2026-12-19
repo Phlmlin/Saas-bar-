@@ -35,6 +35,10 @@ pub struct Product {
     pub stock_unit: String,
     #[default]
     pub pack_size: i32,
+    /// Glasses served from one bottle when the product is sold by the glass, else 1. The stock of
+    /// such a product counts glasses.
+    #[default]
+    pub doses_per_unit: i32,
     /// Only stock movements change it, so no form writes it.
     #[default]
     pub stock_quantity: Decimal,

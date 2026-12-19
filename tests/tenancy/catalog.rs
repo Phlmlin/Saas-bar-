@@ -15,6 +15,7 @@ fn new_product(category: &Category) -> serde_json::Value {
         "destination": "bar",
         "stock_unit": "bouteille",
         "pack_size": 12,
+        "doses_per_unit": 1,
         "alert_threshold": "24",
     })
 }
