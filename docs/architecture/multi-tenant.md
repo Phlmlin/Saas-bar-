@@ -166,6 +166,12 @@ l'argent en caisse).
 - Caisse : moyen « Ardoise » dans la modale d'encaissement, seul ou en paiement mixte. Le serveur verrouille l'ardoise, refuse une ardoise fermée ou d'un autre site, et refuse le dépassement du plafond sauf PIN d'un gérant (vérifié hors savepoint pour qu'un PIN faux reste au journal).
 - Remboursement (`POST /customer-tabs/{id}/repayments`) par la caisse ou le gérant : caisse ouverte obligatoire (même verrou que les ventes et la clôture), montant au plus égal au solde, moyen hors ardoise ; il compte dans le montant attendu de la clôture à l'aveugle.
 
+## Bilans financiers et export
+
+- `/reports` (propriétaire et gérant) : période `from`/`to` (jours inclus, heure du Gabon), par défaut le mois en cours, bornée à aujourd'hui et 366 jours. Périmètre : le site choisi dans l'en-tête, sinon tous les sites visibles (le gérant : son site).
+- Chiffres sommés par PostgreSQL (`actions::reports`) depuis `payments` (par moyen), `tab_transactions` (remboursements), `orders` (tickets et remises, comptés au jour du premier paiement) et `shifts` clôturés (écarts). Ventes = espèces + mobile money + carte + ardoise ; encaissé = espèces + mobile money + carte + remboursements d'ardoise.
+- `/report-export` : même période et périmètre en CSV (séparateur `;`, BOM UTF-8, montants entiers en FCFA), une ligne par jour et par site puis le total ; les cellules qui commencent par `=`, `+`, `-` ou `@` sont neutralisées.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.

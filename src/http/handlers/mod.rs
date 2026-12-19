@@ -10,6 +10,8 @@ pub mod orders;
 pub mod organization;
 pub mod pos;
 pub mod preparation;
+pub mod report_export;
+pub mod reports;
 pub mod session;
 pub mod shifts;
 pub mod stock;
