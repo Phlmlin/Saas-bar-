@@ -91,8 +91,10 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 
 ### `tables`
 - `id`, `organization_id` (FK), `establishment_id` (FK)
-- `name` (ex. Table 1, VIP 2), `zone` (Salle, Terrasse, VIP), `capacity`
-- `status` : `enum('free', 'occupied', 'bill_requested')`
+- `name` (ex. Table 1, VIP 2), `zone` (texte libre non vide, 50 caractères au plus ; Salle, Terrasse, VIP proposés par défaut), `capacity` (`INTEGER`, nullable, `>= 1`)
+- `status` : `enum('free', 'occupied', 'bill_requested')`, défaut `free`
+- `created_at`, `updated_at` : `TIMESTAMPTZ`
+- FK composite `(establishment_id, organization_id) -> establishments`, `UNIQUE (id, establishment_id, organization_id)` (cible de `orders.table_id`), nom unique par établissement sans tenir compte de la casse : `UNIQUE (establishment_id, lower(name))`
 
 ### `categories` & `products`
 - `categories` : `id`, `organization_id`, `establishment_id`, `name`, `sort_order`, `created_at`, `updated_at` (`TIMESTAMPTZ`)

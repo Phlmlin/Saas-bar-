@@ -9,4 +9,5 @@ mod pins;
 mod rls;
 mod staffing;
 mod stock;
+mod tables;
 mod users;

@@ -8,5 +8,6 @@ pub mod organization;
 pub mod session;
 pub mod stock;
 pub mod subscription;
+pub mod tables;
 pub mod terrain;
 pub mod users;

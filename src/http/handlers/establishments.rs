@@ -4,6 +4,7 @@ pub mod losses;
 pub mod products;
 pub mod purchases;
 pub mod stock_movements;
+pub mod tables;
 
 use laravel::inertia::{self, Page, props};
 use laravel::model::update;

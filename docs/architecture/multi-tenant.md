@@ -79,6 +79,23 @@ site), `/establishments/{id}/stock-movements` (niveaux et journal), `.../purchas
 `.../losses` et `.../inventories` (`create`, `store`). Aucune route de modification ni de
 suppression.
 
+## Plan de tables
+
+`tables` porte `organization_id`, `establishment_id` et une FK composite vers
+`establishments (id, organization_id)`. `UNIQUE (id, establishment_id, organization_id)` servira
+de cible à `orders.table_id`. Le nom est unique par établissement sans tenir compte de la casse
+(index `tables_establishment_name_unique` sur `(establishment_id, lower(name))`, vérifié aussi par
+le handler pour renvoyer un `422`). La zone est un texte libre ; Salle, Terrasse et VIP sont
+proposés.
+
+`status` (`free`, `occupied`, `bill_requested`) ne change qu'avec les commandes : aucune route ne
+le modifie avant la caisse. Seule une table libre peut être supprimée.
+
+Routes : `/tables` (choix du site), `/establishments/{id}/tables` (`index`, `store`) et
+`/tables/{id}` (`update`, `destroy`), réservées au propriétaire et au gérant du site (terrain
+`403`, autre site `404`). Le caissier, le serveur et le gérant voient le plan de salle sur
+`/terrain` ; le bar et la cuisine gardent leur écran.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.
@@ -178,6 +195,7 @@ par une fonction `SECURITY DEFINER` dédiée, le trigger ci-dessous la refusant 
 | `plans` | lecture (tout le monde) | tout |
 | `promo_codes` | rien | tout |
 | `categories`, `products` | son organisation, limitée à son site pour le personnel local | rien |
+| `tables` | son organisation, limitée à son site pour le personnel local | rien |
 | `stock_movements` | lecture et insertion dans son organisation, limitées à son site pour le personnel local ; insertion seulement si `user_id = app.user_id` | rien |
 
 Limite : le rôle applicatif peut poser lui-même ses variables de session. La RLS protège contre un

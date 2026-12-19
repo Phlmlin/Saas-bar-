@@ -1,4 +1,14 @@
-import { BookOpen, Building2, CreditCard, LayoutDashboard, Landmark, Store, Users, Warehouse } from 'lucide-react';
+import {
+    Armchair,
+    BookOpen,
+    Building2,
+    CreditCard,
+    LayoutDashboard,
+    Landmark,
+    Store,
+    Users,
+    Warehouse,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
 import type { AuthUser, Tenant } from '@/types';
@@ -27,6 +37,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Équipe', href: '/users', icon: Users },
                 { label: 'Catalogue', href: '/catalog', icon: BookOpen },
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
+                { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
             ];
@@ -38,6 +49,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Équipe', href: '/users', icon: Users },
                 { label: 'Catalogue', href: '/catalog', icon: BookOpen },
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
+                { label: 'Tables', href: '/tables', icon: Armchair },
             ];
         }
         default:
@@ -59,5 +71,9 @@ export function isCurrent(currentUrl: string, href: string): boolean {
     if (href === '/stock') {
         return inStock || path === href;
     }
-    return !inCatalog && !inStock && (path === href || path.startsWith(`${href}/`));
+    const inTables = /^\/establishments\/\d+\/tables(\/|$)/.test(path);
+    if (href === '/tables') {
+        return inTables || path === href;
+    }
+    return !inCatalog && !inStock && !inTables && (path === href || path.startsWith(`${href}/`));
 }
