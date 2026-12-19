@@ -1,5 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { ArrowLeft, Check, HandCoins } from 'lucide-react';
+import { useState } from 'react';
 
 import { TabsFrame } from '@/components/tabs/TabsFrame';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -12,6 +13,7 @@ import { Table, Td, Th, Tr } from '@/components/ui/Table';
 import { useCanWrite } from '@/hooks/useCanWrite';
 import { formatDateTime } from '@/lib/dates';
 import { formatXaf } from '@/lib/format';
+import { uuid } from '@/lib/offline';
 import { paymentMethods } from '@/types/pos';
 import type { CustomerTab, TabHistoryLine } from '@/types/tabs';
 import { headroomOf } from '@/types/tabs';
@@ -127,6 +129,11 @@ function Amount({ label, value }: { label: string; value: number }) {
 }
 
 function Repayment({ tab }: { tab: CustomerTab }) {
+    // One key per repayment the cashier means to record: kept across a double click or a retry,
+    // renewed once it went through or when the amount or the method changes.
+    const [idempotencyKey, setIdempotencyKey] = useState(uuid);
+    const renewKey = () => setIdempotencyKey(uuid());
+
     return (
         <Card className="p-4">
             <h2 className="mb-1 text-sm font-semibold text-ink">Encaisser un remboursement</h2>
@@ -137,10 +144,13 @@ function Repayment({ tab }: { tab: CustomerTab }) {
                 action={`/customer-tabs/${tab.id}/repayments`}
                 method="post"
                 resetOnSuccess
+                onSuccess={renewKey}
+                onChange={renewKey}
                 className="flex flex-col gap-3"
             >
                 {({ errors, processing }) => (
                     <>
+                        <input type="hidden" name="idempotency_key" value={idempotencyKey} />
                         <SelectField
                             label="Moyen de paiement"
                             name="payment_method"

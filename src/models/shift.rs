@@ -71,10 +71,15 @@ impl ShiftPolicy {
         }
     }
 
+    /// A closed till's recap shows what was expected, so a cashier sees only the tills they
+    /// opened; an open one only leads to its blind count.
     pub fn view(user: &User, shift: &Shift) -> Access {
         if !shift.is_visible_to(user) {
             Access::deny_as_not_found()
-        } else if user.is_owner() || keeps_till(user, shift.establishment_id) {
+        } else if user.is_owner()
+            || user.manages(shift.establishment_id)
+            || (keeps_till(user, shift.establishment_id) && (shift.is_open() || shift.user_id == user.id))
+        {
             Access::allow()
         } else {
             Access::deny("Vous ne pouvez pas consulter cette caisse.")

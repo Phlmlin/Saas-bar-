@@ -382,6 +382,36 @@ async fn the_owner_and_the_manager_review_the_closings(app: Application) -> lara
 }
 
 #[laravel::test]
+async fn a_cashier_sees_only_the_recaps_of_their_own_tills(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let cashier = staff(&a.establishment, Role::Cashier).await?;
+    let colleague = staff(&a.establishment, Role::Cashier).await?;
+    let manager = staff(&a.establishment, Role::Manager).await?;
+    let shift = opened(&a.establishment, &colleague, 10000).await?;
+
+    // Any cashier of the site may close the open till, then lands back on the floor.
+    app.post(format!("/shifts/{}/closure", shift.id))
+        .acting_as(&cashier)
+        .json(count(10000, 0, 0))
+        .await
+        .assert_redirect_to("/terrain");
+
+    app.get(format!("/shifts/{}", shift.id))
+        .acting_as(&cashier)
+        .await
+        .assert_forbidden();
+    for reviewer in [&colleague, &manager, &a.owner] {
+        app.get(format!("/shifts/{}", shift.id))
+            .acting_as(reviewer)
+            .await
+            .assert_inertia()
+            .component("Shifts/Show");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_read_only_account_closes_its_till_but_opens_no_new_one(app: Application) -> laravel::Result<()> {
     let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
     let cashier = staff(&a.establishment, Role::Cashier).await?;

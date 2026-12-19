@@ -5,6 +5,7 @@ use app::testing::as_owner;
 use laravel::db;
 use laravel::hash;
 use laravel::model::{create, update};
+use laravel::str;
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{establishment_of, staff, tenant};
@@ -65,6 +66,10 @@ async fn refused(query: db::Query<'_>) -> laravel::Result<bool> {
             .is_err())
     })
     .await
+}
+
+fn repayment(method: &str, amount: i64) -> serde_json::Value {
+    json!({ "idempotency_key": str::uuid(), "payment_method": method, "amount_xaf": amount })
 }
 
 fn on_tab(tab: &CustomerTab, amount: i64) -> serde_json::Value {
@@ -263,27 +268,27 @@ async fn a_repayment_goes_into_the_open_till_and_its_closing(app: Application) -
 
     app.post(&url)
         .acting_as(&b.server)
-        .json(json!({ "payment_method": "cash", "amount_xaf": 1_000 }))
+        .json(repayment("cash", 1_000))
         .await
         .assert_forbidden();
     app.post(&url)
         .acting_as(&b.cashier)
-        .json(json!({ "payment_method": "cash", "amount_xaf": 6_000 }))
+        .json(repayment("cash", 6_000))
         .await
         .assert_invalid(&["amount_xaf"]);
     app.post(&url)
         .acting_as(&b.cashier)
-        .json(json!({ "payment_method": "tab", "amount_xaf": 1_000 }))
+        .json(repayment("tab", 1_000))
         .await
         .assert_invalid(&["payment_method"]);
     app.post(&url)
         .acting_as(&b.cashier)
-        .json(json!({ "payment_method": "cash", "amount_xaf": 3_000 }))
+        .json(repayment("cash", 3_000))
         .await
         .assert_redirect_to(format!("/customer-tabs/{}", tab.id));
     app.post(&url)
         .acting_as(&b.cashier)
-        .json(json!({ "payment_method": "airtel_money", "amount_xaf": 2_000 }))
+        .json(repayment("airtel_money", 2_000))
         .await
         .assert_redirect();
 
@@ -325,9 +330,77 @@ async fn a_repayment_goes_into_the_open_till_and_its_closing(app: Application) -
     .await?;
     app.post(&url)
         .acting_as(&b.cashier)
-        .json(json!({ "payment_method": "cash", "amount_xaf": 1_000 }))
+        .json(repayment("cash", 1_000))
         .await
         .assert_invalid(&["amount_xaf"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repayment_sent_twice_is_recorded_once(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let b = bar(a.establishment.clone()).await?;
+    let tab = open_tab(&b, "Paul Mba", 10_000).await?;
+    let order = first_round(&app, &b).await?;
+    app.post(format!("/orders/{}/payments", order.id))
+        .acting_as(&b.cashier)
+        .json(on_tab(&tab, 5_000))
+        .await
+        .assert_redirect();
+    let url = format!("/customer-tabs/{}/repayments", tab.id);
+    let first = repayment("cash", 2_000);
+
+    // A double click or a network retry sends the same key: one line, one balance change.
+    for _ in 0..2 {
+        app.post(&url)
+            .acting_as(&b.cashier)
+            .json(first.clone())
+            .await
+            .assert_redirect_to(format!("/customer-tabs/{}", tab.id));
+    }
+    assert_eq!(tab_of(&tab).await?.current_balance_xaf, 3_000);
+
+    // The same key with another amount or method is refused, never recorded.
+    let mut other_amount = first.clone();
+    other_amount["amount_xaf"] = json!(1_000);
+    let mut other_method = first.clone();
+    other_method["payment_method"] = json!("card");
+    for body in [other_amount, other_method] {
+        app.post(&url)
+            .acting_as(&b.cashier)
+            .json(body)
+            .await
+            .assert_invalid(&["idempotency_key"]);
+    }
+    let mut without_key = repayment("cash", 1_000);
+    without_key.as_object_mut().unwrap().remove("idempotency_key");
+    app.post(&url)
+        .acting_as(&b.cashier)
+        .json(without_key)
+        .await
+        .assert_invalid(&["idempotency_key"]);
+
+    // A replay that arrives after the closing still finds its repayment.
+    app.post(format!("/shifts/{}/closure", b.shift.id))
+        .acting_as(&b.cashier)
+        .json(json!({ "declared_cash_xaf": 12_000, "declared_mobile_money_xaf": 0, "declared_card_xaf": 0 }))
+        .await
+        .assert_redirect();
+    app.post(&url)
+        .acting_as(&b.cashier)
+        .json(first)
+        .await
+        .assert_redirect_to(format!("/customer-tabs/{}", tab.id));
+
+    let repayments: Vec<_> = lines_of(&tab)
+        .await?
+        .into_iter()
+        .filter(|line| line.kind == TabTransactionType::Repayment)
+        .map(|line| (line.amount_xaf, line.idempotency_key.is_some()))
+        .collect();
+    assert_eq!(repayments, [(2_000, true)]);
+    assert_eq!(tab_of(&tab).await?.current_balance_xaf, 3_000);
 
     Ok(())
 }
@@ -374,6 +447,7 @@ async fn tab_history_is_append_only_and_balances_never_go_negative(_app: Applica
     let tab = open_tab(&b, "Paul Mba", 10_000).await?;
     let (tab_id, site, org, shift_id, user_id) =
         (tab.id, b.establishment.id, a.organization.id, b.shift.id, b.cashier.id);
+    let key = str::uuid();
 
     as_owner(async || {
         create!(TabTransaction {
@@ -386,6 +460,7 @@ async fn tab_history_is_append_only_and_balances_never_go_negative(_app: Applica
             amount_xaf: 500_i64,
             payment_method: Some(PaymentMethod::Cash),
             recorded_by_user_id: user_id,
+            idempotency_key: Some(key),
         })
         .await
     })
@@ -394,6 +469,21 @@ async fn tab_history_is_append_only_and_balances_never_go_negative(_app: Applica
     assert!(refused(db::query!("UPDATE tab_transactions SET amount_xaf = 1")).await?);
     assert!(refused(db::query!("DELETE FROM tab_transactions")).await?);
     assert!(refused(db::query!("UPDATE customer_tabs SET current_balance_xaf = -1")).await?);
+    // One key records one repayment, and a charge carries none.
+    assert!(
+        refused(db::query!(
+            "INSERT INTO tab_transactions (organization_id, establishment_id, customer_tab_id, shift_id, type, amount_xaf, payment_method, recorded_by_user_id, idempotency_key)
+             SELECT organization_id, establishment_id, id, {shift_id}, 'repayment', 100, 'cash', {user_id}, {key} FROM customer_tabs WHERE id = {tab_id}"
+        ))
+        .await?
+    );
+    assert!(
+        refused(db::query!(
+            "INSERT INTO tab_transactions (organization_id, establishment_id, customer_tab_id, shift_id, type, amount_xaf, recorded_by_user_id, idempotency_key)
+             SELECT organization_id, establishment_id, id, {shift_id}, 'charge', 100, {user_id}, gen_random_uuid() FROM customer_tabs WHERE id = {tab_id}"
+        ))
+        .await?
+    );
     // A repayment always names its method and its till.
     assert!(
         refused(db::query!(

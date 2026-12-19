@@ -3,6 +3,7 @@ use app::models::{CustomerTab, Role};
 use app::testing::as_owner;
 use laravel::hash;
 use laravel::model::{create, update};
+use laravel::str;
 use laravel::testing::prelude::*;
 
 use crate::fixtures::{establishment_of, staff, tenant};
@@ -61,7 +62,7 @@ async fn the_report_sums_the_tills_of_the_period(app: Application) -> laravel::R
         .assert_redirect();
     app.post(format!("/customer-tabs/{}/repayments", tab.id))
         .acting_as(&b.cashier)
-        .json(json!({ "payment_method": "cash", "amount_xaf": 1_000 }))
+        .json(json!({ "idempotency_key": str::uuid(), "payment_method": "cash", "amount_xaf": 1_000 }))
         .await
         .assert_redirect();
     // Float 10 000 + 4 500 + 1 000 cash expected; 500 missing.

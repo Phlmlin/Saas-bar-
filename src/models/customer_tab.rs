@@ -1,6 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::model::model;
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +53,7 @@ pub struct TabTransaction {
     pub amount_xaf: i64,
     pub payment_method: Option<PaymentMethod>,
     pub recorded_by_user_id: i64,
+    pub idempotency_key: Option<Uuid>,
     #[default]
     pub created_at: Timestamp,
 }
