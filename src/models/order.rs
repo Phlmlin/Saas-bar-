@@ -5,7 +5,7 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Establishment, Product, Role, User};
+use crate::models::{Destination, Establishment, Product, Role, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +90,21 @@ pub fn serves_guests(user: &User, establishment_id: i64) -> bool {
     matches!(user.role, Role::Manager | Role::Cashier | Role::Server) && user.establishment_id == Some(establishment_id)
 }
 
+/// The stations a staff member prepares at: the bar staff the bar, the kitchen staff the kitchen,
+/// and the manager both.
+pub fn stations_of(user: &User, establishment_id: i64) -> Vec<Destination> {
+    if user.establishment_id != Some(establishment_id) {
+        return Vec::new();
+    }
+
+    match user.role {
+        Role::Manager => vec![Destination::Bar, Destination::Kitchen],
+        Role::Bar => vec![Destination::Bar],
+        Role::Kitchen => vec![Destination::Kitchen],
+        _ => Vec::new(),
+    }
+}
+
 pub struct OrderPolicy;
 
 #[policy]
@@ -113,6 +128,18 @@ impl OrderPolicy {
             Access::allow()
         } else {
             Access::deny("Seuls le personnel de salle, la caisse et le gérant traitent les commandes.")
+        }
+    }
+
+    pub fn prepare(user: &User, order: &Order) -> Access {
+        if user.organization_id != Some(order.organization_id)
+            || !(user.is_owner() || user.establishment_id == Some(order.establishment_id))
+        {
+            Access::deny_as_not_found()
+        } else if stations_of(user, order.establishment_id).is_empty() {
+            Access::deny("Seuls le bar, la cuisine et le gérant font avancer la préparation.")
+        } else {
+            Access::allow()
         }
     }
 }

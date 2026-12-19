@@ -59,6 +59,16 @@ pub async fn database() -> laravel::Result<()> {
         email: "cashier@example.com",
     })
     .await?;
+    create!(User::factory().working_at(&maquis, Role::Bar) {
+        name: "Marc Bar",
+        email: "bar@example.com",
+    })
+    .await?;
+    create!(User::factory().working_at(&maquis, Role::Kitchen) {
+        name: "Léa Cuisine",
+        email: "kitchen@example.com",
+    })
+    .await?;
 
     demo_catalog(&maquis).await?;
     demo_stock(&maquis, &manager).await?;

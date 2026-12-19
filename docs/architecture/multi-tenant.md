@@ -136,6 +136,16 @@ clôture verrouillent la même ligne `shifts`, donc ne s'entremêlent pas ; l'at
 additionne les `payments` du shift (espèces, Airtel + Moov, carte ; l'ardoise n'est pas de
 l'argent en caisse).
 
+## Temps réel et écrans bar / cuisine
+
+- Un seul événement diffusé, `ServiceUpdated`, sur le canal privé `establishments.{id}.service`. Il est émis après validation de la transaction par chaque prise de commande, tournée, encaissement, demande d'addition et étape de préparation.
+- Sa charge utile ne contient que `establishment_id` : aucun montant ni nom ne transite par Reverb. Chaque écran recharge alors ses props `live` (caisse : `orders`, `tables`, `ticket`, `till_open` ; plan de salle : `tables` ; écran de préparation : `tickets`) via un rechargement partiel qui repasse par le handler, la policy et la RLS de l'utilisateur.
+- Autorisation du canal (`src/routes/channels.rs`, `follows_service`) : compte actif, rôle local, rattaché à cet établissement. Le propriétaire ne s'y abonne pas ; la supervision temps réel multi-sites viendra avec le tableau de bord consolidé.
+- `/preparation` : écran bar (rôle `bar`), cuisine (rôle `kitchen`), le gérant choisit entre les deux. Une carte par commande, triée par ancienneté, sans aucun prix. Le chronomètre part de l'envoi des lignes à l'étape affichée ; il passe en ambre à 10 min et en rouge à 20 min.
+- `POST /orders/{order}/preparation` (`station`, `from`) fait avancer d'une étape les lignes du poste qui sont à `from` : `pending` → `preparing` → `ready` → `served`. Nommer l'étape affichée rend un double appui sans effet. La commande suit : `ready` quand toutes ses lignes préparées sont prêtes, `served` quand tout est servi, retour à `sent` à la tournée suivante ; une commande déjà encaissée reste `paid`. Les produits sans destination (`none`) ne passent pas par ces écrans et ne bloquent pas ce statut.
+- Sans clé Reverb (`VITE_REVERB_APP_KEY` vide), Echo n'est pas configuré : l'écran de préparation s'actualise alors toutes les 15 s.
+- En local : `BROADCAST_CONNECTION=reverb`, `REVERB_APP_ID/KEY/SECRET` renseignés, puis lancer `reverb:start` et `queue:work` à côté de `serve`, et reconstruire les assets (`npm run build`) pour que Vite embarque la clé.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.

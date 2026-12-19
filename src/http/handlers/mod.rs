@@ -7,6 +7,7 @@ pub mod home;
 pub mod orders;
 pub mod organization;
 pub mod pos;
+pub mod preparation;
 pub mod session;
 pub mod shifts;
 pub mod stock;
