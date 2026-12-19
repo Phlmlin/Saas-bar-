@@ -6,7 +6,7 @@ use laravel::numeric::Decimal;
 use crate::actions::stock;
 
 use crate::models::{
-    Category, Destination, Establishment, Organization, OrganizationStatus, Product, Role, Table, User,
+    Category, Destination, Establishment, Organization, OrganizationStatus, Plan, Product, Role, Table, User,
 };
 
 /// Demo accounts for local development; every password is `password`.
@@ -24,6 +24,7 @@ pub async fn database() -> laravel::Result<()> {
         email: "admin@example.com",
     })
     .await?;
+    demo_plans().await?;
 
     let organization = create!(Organization::factory().status(OrganizationStatus::Active).max_establishments(3) {
         name: "Groupe Démo",
@@ -62,6 +63,27 @@ pub async fn database() -> laravel::Result<()> {
     demo_catalog(&maquis).await?;
     demo_stock(&maquis, &manager).await?;
     demo_floor_plan(&maquis).await
+}
+
+/// The plans the super admin can sell, so the payment validation form has choices.
+async fn demo_plans() -> laravel::Result<()> {
+    let plans = [
+        ("Solo", "solo", 15_000_i64, 150_000_i64, 1),
+        ("Multi-Bars", "multi-bars", 35_000, 350_000, 3),
+        ("Groupe", "groupe", 75_000, 750_000, 10),
+    ];
+    for (name, slug, price_monthly_xaf, price_yearly_xaf, max_establishments) in plans {
+        create!(Plan {
+            name,
+            slug,
+            price_monthly_xaf,
+            price_yearly_xaf,
+            max_establishments,
+        })
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// A few products of a typical maquis, with whole FCFA prices.

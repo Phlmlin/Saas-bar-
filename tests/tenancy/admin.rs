@@ -403,3 +403,182 @@ async fn only_subscription(organization: &Organization) -> laravel::Result<Subsc
 
     Ok(subscriptions.into_iter().next().unwrap())
 }
+
+#[laravel::test]
+async fn the_validation_form_hands_out_a_fresh_key_on_each_opening(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = super_admin().await?;
+    plan().await?;
+    let url = format!("/admin/organizations/{}/subscriptions/create", a.organization.id);
+    let keys = std::cell::RefCell::new(Vec::new());
+
+    for _ in 0..2 {
+        app.get(&url)
+            .acting_as(&admin)
+            .await
+            .assert_inertia()
+            .component("Admin/Organizations/Subscriptions/Create")
+            .equals("organization.id", a.organization.id)
+            .has_count("plans", 1)
+            .satisfies("idempotency_key", |key: Uuid| {
+                keys.borrow_mut().push(key);
+                true
+            });
+    }
+
+    let keys = keys.into_inner();
+    assert_ne!(keys[0], keys[1]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_super_admin_opens_the_validation_form(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let manager = staff(&a.establishment, Role::Manager).await?;
+    let cashier = staff(&a.establishment, Role::Cashier).await?;
+    let admin = super_admin().await?;
+
+    for user in [&a.owner, &manager, &cashier] {
+        app.get(format!(
+            "/admin/organizations/{}/subscriptions/create",
+            a.organization.id
+        ))
+        .acting_as(user)
+        .await
+        .assert_forbidden();
+    }
+    app.get("/admin/organizations/999999/subscriptions/create")
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_validated_payment_returns_to_the_organizations_with_a_message(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = super_admin().await?;
+    let plan = plan().await?;
+
+    let mut cash = payment(str::uuid(), &plan, "");
+    cash["payment_method"] = json!("cash");
+    cash.as_object_mut().unwrap().remove("reference");
+
+    let response = app
+        .post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
+        .acting_as(&admin)
+        .json(cash)
+        .await;
+    response.assert_redirect_to("/admin/organizations");
+
+    let subscription = only_subscription(&a.organization).await?;
+    let ends_at = subscription.ends_at.in_tz("Africa/Libreville")?.format("%d/%m/%Y");
+    response.assert_session_has(
+        "status",
+        format!(
+            "Paiement validé pour {} : abonnement actif jusqu'au {ends_at}.",
+            a.organization.name
+        ),
+    );
+    as_owner(async || {
+        let payment = SubscriptionPayment::query().first().await?.unwrap();
+        assert_eq!(payment.reference, None);
+        assert_eq!(payment.amount_xaf, 45000);
+        Ok(())
+    })
+    .await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn amounts_are_whole_positive_fcfa(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = super_admin().await?;
+    let plan = plan().await?;
+    let url = format!("/admin/organizations/{}/subscriptions", a.organization.id);
+
+    for amount in [json!(0), json!(-5000), json!(45000.5), json!("quarante")] {
+        let mut body = payment(str::uuid(), &plan, "AM-20");
+        body["amount_xaf"] = amount;
+        app.post(&url)
+            .acting_as(&admin)
+            .json(body)
+            .await
+            .assert_invalid(&["amount_xaf"]);
+    }
+
+    for (field, value) in [
+        ("plan_id", json!(999_999)),
+        ("billing_cycle", json!("weekly")),
+        ("payment_method", json!("card")),
+    ] {
+        let mut body = payment(str::uuid(), &plan, "AM-21");
+        body[field] = value;
+        app.post(&url)
+            .acting_as(&admin)
+            .json(body)
+            .await
+            .assert_invalid(&[field]);
+    }
+
+    as_owner(async || {
+        app.assert_database_empty("subscription_payments").await;
+        Ok(())
+    })
+    .await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_retired_plan_cannot_be_sold(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = super_admin().await?;
+    let retired = as_owner(async || create!(Plan::factory() { is_active: false }).await).await?;
+
+    app.post(format!("/admin/organizations/{}/subscriptions", a.organization.id))
+        .acting_as(&admin)
+        .json(payment(str::uuid(), &retired, "AM-30"))
+        .await
+        .assert_invalid_messages(&[("plan_id", "Ce forfait n'est plus proposé")]);
+
+    as_owner(async || {
+        app.assert_database_empty("subscriptions").await;
+        Ok(())
+    })
+    .await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn electronic_payments_need_a_transaction_reference(app: Application) -> laravel::Result<()> {
+    let a = tenant_with_status(OrganizationStatus::ReadOnly).await?;
+    let admin = super_admin().await?;
+    let plan = plan().await?;
+    let url = format!("/admin/organizations/{}/subscriptions", a.organization.id);
+
+    for method in ["airtel_money", "moov_money", "bank_transfer"] {
+        for reference in [json!(null), json!(""), json!("   ")] {
+            let mut body = payment(str::uuid(), &plan, "");
+            body["payment_method"] = json!(method);
+            body["reference"] = reference;
+            app.post(&url)
+                .acting_as(&admin)
+                .json(body)
+                .await
+                .assert_invalid_messages(&[("reference", "Saisissez la référence de la transaction.")]);
+        }
+    }
+
+    as_owner(async || {
+        app.assert_database_empty("subscription_payments").await;
+        Ok(())
+    })
+    .await?;
+
+    Ok(())
+}

@@ -17,14 +17,33 @@ use crate::models::{
 #[validate(authenticated)]
 pub struct ActivateSubscription {
     /// Generated once per form submission by the caller, and sent again unchanged on any retry.
+    #[validate(
+        required.message("La clé de validation manque : rouvrez le formulaire."),
+        invalid = "La clé de validation est invalide : rouvrez le formulaire."
+    )]
     pub idempotency_key: Uuid,
-    #[validate(exists(Plan::id))]
+    #[validate(
+        required.message("Choisissez un forfait."),
+        exists(Plan::id).message("Choisissez un forfait proposé.")
+    )]
     pub plan_id: i64,
+    #[validate(
+        required.message("Choisissez la durée de l'abonnement."),
+        invalid = "Choisissez une durée proposée."
+    )]
     pub billing_cycle: BillingCycle,
-    #[validate(min_value(1))]
+    #[validate(
+        required.message("Saisissez le montant reçu."),
+        min_value(1).message("Le montant reçu doit être positif."),
+        invalid = "Le montant est un nombre entier de FCFA."
+    )]
     pub amount_xaf: i64,
+    #[validate(
+        required.message("Choisissez le moyen de paiement."),
+        invalid = "Choisissez un moyen de paiement proposé."
+    )]
     pub payment_method: SubscriptionPaymentMethod,
-    #[validate(max_length(255))]
+    #[validate(max_length(255).message("La référence ne peut pas dépasser 255 caractères."))]
     pub reference: Option<String>,
 }
 
@@ -54,6 +73,7 @@ pub async fn activate(
             return Ok(subscription);
         }
 
+        ensure_recordable(&plan, &input)?;
         record(admin, organization, &plan, &input).await
     })
     .await;
@@ -67,6 +87,19 @@ pub async fn activate(
         },
         result => result,
     }
+}
+
+/// Rules for a new payment only, so that replaying one recorded earlier still returns it.
+fn ensure_recordable(plan: &Plan, input: &ActivateSubscription) -> laravel::Result<()> {
+    if !plan.is_active {
+        invalid!(plan_id => "Ce forfait n'est plus proposé : choisissez un forfait actif.");
+    }
+    // A mobile money or bank transfer always has a transaction number to check it against.
+    if input.payment_method != SubscriptionPaymentMethod::Cash && input.reference.is_none() {
+        invalid!(reference => "Saisissez la référence de la transaction.");
+    }
+
+    Ok(())
 }
 
 /// Trims and uppercases a transaction reference so the same transfer always matches itself.
