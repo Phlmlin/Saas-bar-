@@ -1,5 +1,6 @@
 import {
     Armchair,
+    Banknote,
     BookOpen,
     Building2,
     CreditCard,
@@ -38,6 +39,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Catalogue', href: '/catalog', icon: BookOpen },
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
+                { label: 'Caisses', href: '/shifts', icon: Banknote },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
             ];
@@ -50,6 +52,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Catalogue', href: '/catalog', icon: BookOpen },
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
+                { label: 'Caisses', href: '/shifts', icon: Banknote },
             ];
         }
         default:
@@ -75,5 +78,9 @@ export function isCurrent(currentUrl: string, href: string): boolean {
     if (href === '/tables') {
         return inTables || path === href;
     }
-    return !inCatalog && !inStock && !inTables && (path === href || path.startsWith(`${href}/`));
+    const inShifts = /^\/establishments\/\d+\/shifts(\/|$)/.test(path);
+    if (href === '/shifts') {
+        return inShifts || path === href || path.startsWith('/shifts/');
+    }
+    return !inCatalog && !inStock && !inTables && !inShifts && (path === href || path.startsWith(`${href}/`));
 }

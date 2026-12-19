@@ -46,26 +46,56 @@ pub async fn ensure_tenant_user(auth: Auth<User>, request: Request, next: Next) 
 /// Blocks a suspended organization entirely, and every write once it is read-only.
 #[middleware]
 pub async fn ensure_organization_access(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    let organization = match reachable_organization(&auth, &request).await? {
+        Ok(organization) => organization,
+        Err(response) => return Ok(response),
+    };
+
+    if !reads(&request) && !organization.accepts_writes() {
+        laravel::abort!(403, "Votre abonnement a expiré : le compte est en lecture seule.");
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// Blocks a suspended organization only. A read-only account still closes the till it opened
+/// before expiring, so the cash in the drawer is never left uncounted.
+#[middleware]
+pub async fn ensure_organization_reachable(
+    auth: Auth<User>,
+    request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    if let Err(response) = reachable_organization(&auth, &request).await? {
+        return Ok(response);
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// The user's organization, unless it is suspended: a page visit then lands on the subscription
+/// page, which explains the suspension, and anything else is refused.
+async fn reachable_organization(
+    auth: &Auth<User>,
+    request: &Request,
+) -> laravel::Result<Result<Organization, Response>> {
     let Some(organization_id) = auth.user().await?.and_then(|user| user.organization_id) else {
         laravel::abort!(403);
     };
     let organization = Organization::find_or_fail(organization_id).await?;
 
-    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
-
     if organization.is_suspended() {
-        // A page visit lands on the subscription page, which explains the suspension.
-        if reads && !request.wants_json() {
-            return Ok(redirect!(subscription::show).into_response());
+        if reads(request) && !request.wants_json() {
+            return Ok(Err(redirect!(subscription::show).into_response()));
         }
         laravel::abort!(403, "Ce compte est suspendu. Contactez Digital Green.");
     }
 
-    if !reads && !organization.accepts_writes() {
-        laravel::abort!(403, "Votre abonnement a expiré : le compte est en lecture seule.");
-    }
+    Ok(Ok(organization))
+}
 
-    Ok(next.run(request).await)
+fn reads(request: &Request) -> bool {
+    matches!(*request.method(), Method::GET | Method::HEAD)
 }
 
 #[middleware]

@@ -1,22 +1,29 @@
-import { Head, usePage } from '@inertiajs/react';
-import { Armchair, MonitorSmartphone, Users } from 'lucide-react';
+import { Form, Head, usePage } from '@inertiajs/react';
+import { Armchair, Banknote, LockKeyhole, MonitorSmartphone, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { AmountField } from '@/components/shifts/AmountField';
+import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { cx } from '@/components/ui/cx';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
+import { useCanWrite } from '@/hooks/useCanWrite';
 import TerrainLayout from '@/layouts/TerrainLayout';
+import { formatDateTime } from '@/lib/dates';
 import { roleLabels } from '@/lib/roles';
+import type { Till } from '@/types/shifts';
 import type { DiningTable, TableStatus } from '@/types/tables';
 import { byZone, tableStatuses } from '@/types/tables';
 
 interface Props {
     /** Sent only to the staff who serve guests; the bar and the kitchen get `null`. */
     tables: DiningTable[] | null;
+    /** Sent only to those who keep the till: the cashiers and the manager. */
+    till: Till | null;
 }
 
-export default function TerrainHome({ tables }: Props) {
+export default function TerrainHome({ tables, till }: Props) {
     const user = usePage().props.auth.user;
 
     if (tables === null) {
@@ -38,6 +45,7 @@ export default function TerrainHome({ tables }: Props) {
     return (
         <>
             <Head title="Plan de salle" />
+            {till && <TillCard till={till} />}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-lg font-semibold">Plan de salle</h1>
                 <Legend />
@@ -63,6 +71,60 @@ export default function TerrainHome({ tables }: Props) {
                 ))
             )}
         </>
+    );
+}
+
+/** Opens the site's till with its float, or leads to the blind closing of the open one. */
+function TillCard({ till }: { till: Till }) {
+    const canWrite = useCanWrite();
+
+    if (till.open) {
+        return (
+            <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
+                <div className="flex items-center gap-3">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success">
+                        <Icon icon={Banknote} className="size-5" />
+                    </span>
+                    <div>
+                        <p className="text-base font-semibold">Caisse ouverte</p>
+                        <p className="text-sm text-ink-muted">
+                            Depuis le {formatDateTime(till.open.opened_at)}
+                            {till.open.opened_by && ` par ${till.open.opened_by}`}
+                        </p>
+                    </div>
+                </div>
+                <ButtonLink href={`/shifts/${till.open.id}/closure/create`} size="touch" icon={LockKeyhole}>
+                    Clôturer la caisse
+                </ButtonLink>
+            </Card>
+        );
+    }
+
+    return (
+        <Card className="p-4">
+            <Form
+                action={`/establishments/${till.establishment_id}/shifts`}
+                method="post"
+                className="flex flex-wrap items-end gap-4"
+            >
+                {({ errors, processing }) => (
+                    <>
+                        <div className="min-w-60 flex-1">
+                            <AmountField
+                                label="Fond de caisse"
+                                name="opening_float_xaf"
+                                required
+                                disabled={!canWrite}
+                                error={errors.opening_float_xaf}
+                            />
+                        </div>
+                        <Button type="submit" size="touch" icon={Banknote} disabled={!canWrite || processing}>
+                            Ouvrir la caisse
+                        </Button>
+                    </>
+                )}
+            </Form>
+        </Card>
     );
 }
 

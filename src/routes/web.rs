@@ -4,10 +4,12 @@ use laravel::routing::resource;
 
 use crate::http::handlers::admin::{self, organizations};
 use crate::http::handlers::{
-    catalog, current_establishment, dashboard, establishments, home, organization, session, stock, subscription,
-    tables, terrain, users,
+    catalog, current_establishment, dashboard, establishments, home, organization, session, shifts, stock,
+    subscription, tables, terrain, users,
 };
-use crate::http::middleware::{ensure_organization_access, ensure_super_admin, ensure_tenant_user};
+use crate::http::middleware::{
+    ensure_organization_access, ensure_organization_reachable, ensure_super_admin, ensure_tenant_user,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", home::show);
@@ -23,6 +25,11 @@ pub fn routes(route: &mut Router) {
         route.middleware(ensure_tenant_user).group(|route| {
             resource!(subscription::{show}).single();
             resource!(current_establishment::{update}).single();
+
+            route.middleware(ensure_organization_reachable).group(|route| {
+                // Left out of the read-only block: a till opened before expiry can still be closed.
+                resource!(shifts::closure::{create, store}).single();
+            });
 
             route.middleware(ensure_organization_access).group(|route| {
                 resource!(dashboard::{show}).single();
@@ -41,6 +48,8 @@ pub fn routes(route: &mut Router) {
                 resource!(establishments::inventories::{create, store});
                 resource!(tables::{show}).single();
                 resource!(establishments::tables::{index, store, update, destroy}).shallow();
+                resource!(shifts::{index, show});
+                resource!(establishments::shifts::{index, store});
             });
         });
 
