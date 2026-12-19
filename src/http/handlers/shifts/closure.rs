@@ -6,6 +6,7 @@ use serde::Serialize;
 use crate::actions::shifts::{self as till, Count};
 use crate::http::handlers::establishments::shifts;
 use crate::http::handlers::shifts::show;
+use crate::http::handlers::terrain;
 use crate::models::{Shift, ShiftPolicy, User};
 
 #[laravel::input]
@@ -77,6 +78,11 @@ pub async fn store(
         },
     )
     .await?;
+
+    // A cashier who closed a colleague's till doesn't get to see its recap.
+    if user.authorize(ShiftPolicy::view, &shift).await.is_err() {
+        return Ok(redirect!(terrain::show).with("status", "Caisse clôturée."));
+    }
 
     Ok(redirect!(show, &shift).with("status", "Caisse clôturée."))
 }

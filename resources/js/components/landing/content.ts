@@ -25,11 +25,12 @@ export const product = {
     publisher: 'Digital Green',
 };
 
+// TODO avant mise en production : remplacer le téléphone, le numéro WhatsApp, l'e-mail et la ville provisoires.
 export const contact = {
-    phone: '+241 77 12 34 56',
-    whatsapp: '24177123456',
-    email: 'contact@exemple.ga',
-    city: 'Libreville, Gabon',
+    phone: '+241 77 12 34 56', // TODO: numéro provisoire
+    whatsapp: '24177123456', // TODO: numéro WhatsApp provisoire, indicatif sans « + »
+    email: 'contact@exemple.ga', // TODO: e-mail provisoire
+    city: 'Libreville, Gabon', // TODO: à confirmer
 };
 
 export const demoHref = `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(
@@ -111,14 +112,18 @@ export const multiSite = {
 
 export const offline = {
     title: 'Ça marche même sans réseau',
-    text: 'Pendant une coupure internet, la caisse continue de prendre les commandes. Elles sont gardées sur l’appareil et envoyées automatiquement dès le retour du réseau, sans doublon.',
+    text: 'Pendant une coupure internet, la caisse continue d’ouvrir les commandes : elles sont gardées sur l’appareil et envoyées automatiquement dès le retour du réseau, sans doublon. Les encaissements, les tournées ajoutées et les corrections, eux, attendent le retour du réseau.',
     steps: [
         {
             icon: WifiOff,
             title: 'Coupure détectée',
             text: 'Un indicateur prévient l’équipe que la caisse travaille hors ligne.',
         },
-        { icon: Receipt, title: 'Commandes gardées', text: 'Les commandes sont enregistrées sur l’appareil.' },
+        {
+            icon: Receipt,
+            title: 'Commandes gardées',
+            text: 'Les nouvelles commandes sont enregistrées sur l’appareil. Encaissements et corrections attendent le réseau.',
+        },
         {
             icon: RefreshCw,
             title: 'Synchronisation',
@@ -136,18 +141,19 @@ export interface Plan {
     highlighted?: boolean;
 }
 
+// TODO avant mise en production : tarifs provisoires (repris du jeu de démo), à aligner sur la table plans.
 export const plans: Plan[] = [
     {
         name: 'Solo',
-        priceMonthlyXaf: 15_000,
-        priceYearlyXaf: 150_000,
+        priceMonthlyXaf: 15_000, // TODO: tarif provisoire
+        priceYearlyXaf: 150_000, // TODO: tarif provisoire
         audience: 'Pour un bar ou un maquis',
         features: ['1 établissement', 'Caisse, tables et stocks', 'Clôture à l’aveugle', 'Ardoises clients'],
     },
     {
         name: 'Multi-Bars',
-        priceMonthlyXaf: 35_000,
-        priceYearlyXaf: 350_000,
+        priceMonthlyXaf: 35_000, // TODO: tarif provisoire
+        priceYearlyXaf: 350_000, // TODO: tarif provisoire
         audience: 'Pour un propriétaire de plusieurs sites',
         features: [
             'Jusqu’à 3 établissements',
@@ -159,8 +165,8 @@ export const plans: Plan[] = [
     },
     {
         name: 'Groupe',
-        priceMonthlyXaf: 75_000,
-        priceYearlyXaf: 750_000,
+        priceMonthlyXaf: 75_000, // TODO: tarif provisoire
+        priceYearlyXaf: 750_000, // TODO: tarif provisoire
         audience: 'Pour les groupes et les franchises',
         features: [
             'Jusqu’à 10 établissements',
@@ -172,7 +178,7 @@ export const plans: Plan[] = [
 ];
 
 export const billing = {
-    trial: 'Essai gratuit de 14 jours, sans engagement.',
+    trial: 'Essai gratuit de 14 jours, sans engagement.', // TODO: durée d'essai provisoire
     methods: 'Abonnement réglé par Airtel Money, Moov Money ou virement bancaire.',
 };
 
@@ -190,6 +196,10 @@ export const faq = [
         answer: 'Nous créons votre compte, vous saisissez votre carte et vos stocks de départ, puis nous formons vos équipes. Comptez une journée pour un établissement.',
     },
     {
+        question: 'Que se passe-t-il pendant une coupure internet ?',
+        answer: 'Seule l’ouverture de nouvelles commandes fonctionne sans réseau : elles sont gardées sur l’appareil puis envoyées une seule fois au retour de la connexion. Les encaissements, les tournées ajoutées à une commande et les corrections (annulations, remises) attendent le retour du réseau.',
+    },
+    {
         question: 'Mes clients peuvent-ils payer en ligne ?',
         answer: 'Non. Vos clients paient sur place comme d’habitude ; la caisse enregistre seulement le moyen utilisé pour que vos comptes soient justes.',
     },
@@ -199,6 +209,7 @@ export const faq = [
     },
 ];
 
+// TODO avant mise en production : mentions légales provisoires (RCCM, NIF, hébergeur).
 export const legal = {
     publisher: 'Green est édité par Digital Green, Libreville, Gabon.',
     registration: 'RCCM : à compléter. NIF : à compléter.',

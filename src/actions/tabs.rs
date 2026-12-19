@@ -4,6 +4,7 @@
 
 use laravel::db;
 use laravel::model::{create, update};
+use laravel::str::Uuid;
 use laravel::validation::invalid;
 use serde_json::json;
 
@@ -129,6 +130,7 @@ pub(crate) async fn charge(
         amount_xaf,
         payment_method: None,
         recorded_by_user_id: user.id,
+        idempotency_key: None,
     })
     .await?;
     let previous_xaf = tab.current_balance_xaf;
@@ -159,52 +161,79 @@ pub(crate) async fn charge(
     Ok(())
 }
 
+/// Money a customer pays back, as the till sent it. The caller generates `idempotency_key` once
+/// for this repayment and sends it again unchanged on any retry.
+pub struct Repayment {
+    pub idempotency_key: Uuid,
+    pub payment_method: PaymentMethod,
+    pub amount_xaf: i64,
+}
+
 /// Records money paid back on a tab. It goes into the open till, so the blind closing expects it
 /// under its method; nobody can pay back more than is owed.
-pub async fn repay(
-    user: &User,
-    tab: &mut CustomerTab,
-    method: PaymentMethod,
-    amount_xaf: i64,
-) -> laravel::Result<TabTransaction> {
-    if method == PaymentMethod::Tab {
+///
+/// Sending the same key again with the same data returns the repayment already recorded,
+/// without writing anything; the same key with other data is refused.
+pub async fn repay(user: &User, tab: &mut CustomerTab, repayment: &Repayment) -> laravel::Result<TabTransaction> {
+    if repayment.payment_method == PaymentMethod::Tab {
         invalid!(payment_method => "Un remboursement se fait en espèces, mobile money ou carte.");
     }
-    if amount_xaf <= 0 {
+    if repayment.amount_xaf <= 0 {
         invalid!(amount_xaf => "Le montant remboursé doit être positif.");
     }
+    // A replay after the till was closed still finds its repayment.
+    if let Some(recorded) = previously_repaid(tab, repayment).await? {
+        return Ok(recorded);
+    }
 
-    let repayment = db::transaction(async |_| {
+    let recorded = db::transaction(async |_| {
         // Same lock as sales and the closing: a repayment lands in this shift or waits for it.
         let Some(shift) = shifts::locked_open_shift_of(tab.establishment_id).await? else {
             invalid!(amount_xaf => "La caisse est fermée : ouvrez-la avant d'encaisser un remboursement.");
         };
         *tab = locked_tab(tab.id).await?;
-        if amount_xaf > tab.current_balance_xaf {
+        // A concurrent replay waited on the locks above and now sees the first one's row.
+        if let Some(recorded) = previously_repaid(tab, repayment).await? {
+            return Ok((recorded, false));
+        }
+        if repayment.amount_xaf > tab.current_balance_xaf {
             invalid!(amount_xaf => format!(
                 "Le remboursement dépasse le solde dû ({} FCFA).",
                 tab.current_balance_xaf
             ));
         }
 
-        let repayment = create!(TabTransaction {
+        let recorded = create!(TabTransaction {
             organization_id: tab.organization_id,
             establishment_id: tab.establishment_id,
             customer_tab_id: tab.id,
             order_id: None,
             shift_id: Some(shift.id),
             kind: TabTransactionType::Repayment,
-            amount_xaf,
-            payment_method: Some(method),
+            amount_xaf: repayment.amount_xaf,
+            payment_method: Some(repayment.payment_method),
             recorded_by_user_id: user.id,
+            idempotency_key: Some(repayment.idempotency_key),
         })
         .await?;
-        let current_balance_xaf = tab.current_balance_xaf - amount_xaf;
+        let current_balance_xaf = tab.current_balance_xaf - repayment.amount_xaf;
         update!(tab { current_balance_xaf }).await?;
 
-        Ok(repayment)
+        Ok((recorded, true))
     })
-    .await?;
+    .await;
+
+    let recorded = match recorded {
+        // The unique index is the last line of defence; the failed savepoint is already rolled
+        // back, so the winning row can be read and judged.
+        Err(error) if db::is_unique_violation(&error) => match previously_repaid(tab, repayment).await? {
+            Some(recorded) => return Ok(recorded),
+            None => invalid!(idempotency_key => "Cette clé de remboursement a déjà servi : rechargez la page."),
+        },
+        Err(error) => return Err(error),
+        Ok((recorded, false)) => return Ok(recorded),
+        Ok((recorded, true)) => recorded,
+    };
 
     SupervisionUpdated {
         organization_id: tab.organization_id,
@@ -212,7 +241,31 @@ pub async fn repay(
     .dispatch()
     .await?;
 
-    Ok(repayment)
+    Ok(recorded)
+}
+
+/// The repayment a replay of this request already recorded, if any. A key used for another
+/// tab, amount or method is refused.
+async fn previously_repaid(tab: &CustomerTab, repayment: &Repayment) -> laravel::Result<Option<TabTransaction>> {
+    let Some(recorded) = TabTransaction::query()
+        .filter(
+            TabTransaction::organization_id.eq(tab.organization_id)
+                & TabTransaction::idempotency_key.eq(repayment.idempotency_key),
+        )
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+
+    let same_request = recorded.customer_tab_id == tab.id
+        && recorded.amount_xaf == repayment.amount_xaf
+        && recorded.payment_method == Some(repayment.payment_method);
+    if !same_request {
+        invalid!(idempotency_key => "Cette clé de remboursement a déjà servi pour un autre remboursement.");
+    }
+
+    Ok(Some(recorded))
 }
 
 /// Money paid back on tabs during a shift, by method.
