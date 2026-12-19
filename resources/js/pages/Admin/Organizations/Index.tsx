@@ -1,8 +1,9 @@
 import { Head } from '@inertiajs/react';
-import { Landmark } from 'lucide-react';
+import { BadgeCheck, Landmark } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
+import { ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -39,6 +40,9 @@ export default function OrganizationsIndex({ organizations }: { organizations: O
                             <Th>Contact</Th>
                             <Th className="text-right">Sites max.</Th>
                             <Th>Statut</Th>
+                            <Th>
+                                <span className="sr-only">Actions</span>
+                            </Th>
                         </tr>
                     </thead>
                     <tbody>
@@ -52,6 +56,16 @@ export default function OrganizationsIndex({ organizations }: { organizations: O
                                     <Badge tone={statusTones[organization.status]}>
                                         {statusLabels[organization.status]}
                                     </Badge>
+                                </Td>
+                                <Td className="text-right">
+                                    <ButtonLink
+                                        href={`/admin/organizations/${organization.id}/subscriptions/create`}
+                                        variant="secondary"
+                                        size="sm"
+                                        icon={BadgeCheck}
+                                    >
+                                        Valider un paiement
+                                    </ButtonLink>
                                 </Td>
                             </Tr>
                         ))}

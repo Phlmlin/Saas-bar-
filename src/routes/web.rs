@@ -47,7 +47,7 @@ pub fn routes(route: &mut Router) {
         route.prefix("/admin").middleware(ensure_super_admin).group(|route| {
             route.get("/", admin::dashboard::show);
             resource!(organizations::{index});
-            resource!(organizations::subscriptions::{store});
+            resource!(organizations::subscriptions::{create, store});
         });
     });
 

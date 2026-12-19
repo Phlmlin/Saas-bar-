@@ -122,7 +122,14 @@ cas de double clic ou de nouvel essai. Dans une seule transaction, l'action :
    renvoyé sans aucune écriture. Données différentes ou autre organisation : `422` sur
    `idempotency_key` ;
 3. refuse (`422` sur `reference`) une référence déjà enregistrée pour le même moyen de paiement.
-   La référence est normalisée (espaces retirés, majuscules, vide devient `NULL`).
+   La référence est normalisée (espaces retirés, majuscules, vide devient `NULL`) ;
+4. refuse (`422` sur `plan_id`) un forfait désactivé, et (`422` sur `reference`) un paiement
+   Airtel Money, Moov Money ou virement sans référence. Seules les espèces s'en passent.
+
+Le formulaire `GET /admin/organizations/{id}/subscriptions/create` reçoit sa clé du serveur
+(`str::uuid()`) à chaque ouverture, dans un champ caché : un double clic ou un nouvel essai après
+une erreur renvoie la même clé, alors qu'une nouvelle ouverture du formulaire en obtient une autre.
+Le bouton reste désactivé pendant l'envoi. `paid_at` vaut l'heure de la validation.
 
 Les index uniques `subscription_payments_idempotency_key_unique` et
 `subscription_payments_method_reference_unique` servent de dernier filet. Si l'un d'eux refuse
