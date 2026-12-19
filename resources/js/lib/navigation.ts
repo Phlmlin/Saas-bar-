@@ -4,6 +4,7 @@ import {
     BookOpen,
     Building2,
     ChefHat,
+    ChartColumn,
     CreditCard,
     LayoutDashboard,
     NotebookPen,
@@ -44,6 +45,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
                 { label: 'Ardoises', href: '/customer-tabs', icon: NotebookPen },
+                { label: 'Bilans', href: '/reports', icon: ChartColumn },
                 { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
@@ -59,6 +61,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
                 { label: 'Ardoises', href: '/customer-tabs', icon: NotebookPen },
+                { label: 'Bilans', href: '/reports', icon: ChartColumn },
                 { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
                 { label: 'Bar et cuisine', href: '/preparation', icon: ChefHat },
             ];

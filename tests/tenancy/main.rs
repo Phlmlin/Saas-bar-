@@ -9,6 +9,7 @@ mod organizations;
 mod pins;
 mod pos;
 mod preparation;
+mod reports;
 mod rls;
 mod shifts;
 mod staffing;

@@ -4,6 +4,7 @@ pub mod corrections;
 pub mod establishments;
 pub mod orders;
 pub mod pin;
+pub mod reports;
 pub mod shifts;
 pub mod stock;
 pub mod subscriptions;

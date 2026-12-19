@@ -13,3 +13,10 @@ export function formatDate(iso: string): string {
 export function formatDateTime(iso: string): string {
     return dateTime.format(new Date(iso));
 }
+
+const day = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/** A calendar day sent as `YYYY-MM-DD`, already in Gabon's time, e.g. `ven. 19 déc.`. */
+export function formatDay(isoDate: string): string {
+    return day.format(new Date(`${isoDate}T00:00:00Z`));
+}
