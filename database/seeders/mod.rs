@@ -52,6 +52,8 @@ pub async fn database() -> laravel::Result<()> {
     let manager = create!(User::factory().working_at(&maquis, Role::Manager) {
         name: "Paul Gérant",
         email: "manager@example.com",
+        // Demo PIN for the till's manager approvals.
+        pin_hash: Some(laravel::hash::make("1234").await?),
     })
     .await?;
     create!(User::factory().working_at(&maquis, Role::Cashier) {

@@ -146,6 +146,14 @@ l'argent en caisse).
 - Sans clé Reverb (`VITE_REVERB_APP_KEY` vide), Echo n'est pas configuré : l'écran de préparation s'actualise alors toutes les 15 s.
 - En local : `BROADCAST_CONNECTION=reverb`, `REVERB_APP_ID/KEY/SECRET` renseignés, puis lancer `reverb:start` et `queue:work` à côté de `serve`, et reconstruire les assets (`npm run build`) pour que Vite embarque la clé.
 
+## Anti-coulage : PIN gérant et journal d'audit
+
+- Corrections d'un ticket non encaissé, toujours avec un motif : `POST /orders/{order}/item-cancellations` (une ligne), `PUT /orders/{order}/discount` (remise sur toute la commande, inférieure à son montant), `POST /orders/{order}/cancellation` (suppression du ticket, qui reste en base au statut `cancelled`). Une commande encaissée n'est jamais corrigée.
+- PIN gérant : exigé pour toute correction, y compris l'annulation d'une ligne encore `pending`. Chaque ligne part au bar ou en cuisine dès la commande (contexte : « toute annulation d'article après envoi ») et une ligne que personne n'a pointée sur l'écran de préparation peut avoir été servie ; c'est plus strict que la règle 3 du schéma, qui reste respectée. Le valideur est un gérant du site ou un propriétaire de l'organisation, choisi dans la liste `pin_approvers()` ; son hash est relu par `approver_pin_hash()` à chaque validation, jamais depuis la session.
+- Un PIN erroné est journalisé (`pin.refused`) ; dix erreurs en une heure bloquent le PIN de ce valideur jusqu'à la fin de l'heure (limiteur par valideur).
+- Stock : une ligne annulée avant le début de la préparation revient en stock (`cancellation_restock`) ; une ligne déjà commencée reste sortie (consommée).
+- Journal `/audit-logs` en lecture seule : propriétaire (tous les sites, filtre par site) et gérant (son site). La clôture d'une caisse avec un écart non nul y inscrit `shift.discrepancy`.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.

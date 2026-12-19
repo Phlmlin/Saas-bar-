@@ -39,6 +39,29 @@ pub async fn sell(user: &User, product_id: i64, quantity: Decimal, reason: Strin
     record(user, &mut product, StockMovementType::Sale, -quantity, Some(reason)).await
 }
 
+/// A line cancelled before the bar or the kitchen started on it goes back on the shelf.
+pub async fn restock(
+    user: &User,
+    product_id: i64,
+    quantity: Decimal,
+    reason: String,
+) -> laravel::Result<StockMovement> {
+    let mut product = Product::query()
+        .filter(Product::id.eq(product_id))
+        .lock_for_update()
+        .first_or_fail()
+        .await?;
+
+    record(
+        user,
+        &mut product,
+        StockMovementType::CancellationRestock,
+        quantity,
+        Some(reason),
+    )
+    .await
+}
+
 /// Breakage, spoilage or theft. It may never take the stock below zero.
 pub async fn lose(
     user: &User,

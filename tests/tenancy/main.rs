@@ -1,5 +1,6 @@
 mod admin;
 mod catalog;
+mod corrections;
 mod database;
 mod establishments;
 mod fixtures;

@@ -6,6 +6,7 @@ import {
     ChefHat,
     CreditCard,
     LayoutDashboard,
+    ShieldAlert,
     Landmark,
     Store,
     Users,
@@ -41,6 +42,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
+                { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
                 { label: 'Organisation', href: '/organization', icon: Building2 },
                 { label: 'Abonnement', href: '/subscription', icon: CreditCard },
             ];
@@ -54,6 +56,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
+                { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
                 { label: 'Bar et cuisine', href: '/preparation', icon: ChefHat },
             ];
         }
