@@ -96,6 +96,25 @@ Routes : `/tables` (choix du site), `/establishments/{id}/tables` (`index`, `sto
 `403`, autre site `404`). Le caissier, le serveur et le gérant voient le plan de salle sur
 `/terrain` ; le bar et la cuisine gardent leur écran.
 
+## Sessions de caisse et clôture à l'aveugle
+
+`shifts` suit la même isolation que `tables`. Une seule caisse est ouverte à la fois par
+établissement (index unique partiel `shifts_one_open_per_establishment`, et verrou
+`FOR UPDATE` sur l'établissement dans `actions::shifts::open` pour renvoyer un `422`). Le caissier
+et le gérant du site ouvrent et clôturent la caisse ; le propriétaire et le gérant consultent les
+clôtures (`/shifts`, `/establishments/{id}/shifts`, `/shifts/{id}`).
+
+La clôture (`/shifts/{id}/closure`) est à l'aveugle : l'écran ne reçoit ni montant attendu ni fond
+de caisse, et `/terrain` dit seulement si la caisse est ouverte. `actions::shifts::close` verrouille
+le shift, calcule les montants attendus côté serveur puis l'écart (`total déclaré - total
+attendu`). Pour l'instant, l'attendu en espèces vaut le fond de caisse ; la caisse POS y ajoutera
+les `payments` du shift. Un shift clôturé est figé par le trigger `shifts_closed_are_final`, et le
+rôle applicatif n'a pas `DELETE`.
+
+Une organisation en lecture seule peut encore clôturer une caisse ouverte avant l'expiration
+(middleware `ensure_organization_reachable`, qui ne bloque que la suspension), mais n'en ouvre pas
+de nouvelle.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.

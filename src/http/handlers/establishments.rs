@@ -3,6 +3,7 @@ pub mod inventories;
 pub mod losses;
 pub mod products;
 pub mod purchases;
+pub mod shifts;
 pub mod stock_movements;
 pub mod tables;
 

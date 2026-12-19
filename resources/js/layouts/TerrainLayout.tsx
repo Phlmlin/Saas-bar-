@@ -5,12 +5,13 @@ import type { ReactNode } from 'react';
 import { NetworkStatus } from '@/components/navigation/NetworkStatus';
 import { SubscriptionBanner } from '@/components/navigation/SubscriptionBanner';
 import { UserMenu } from '@/components/navigation/UserMenu';
+import { Banner } from '@/components/ui/Banner';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { Icon } from '@/components/ui/Icon';
 
 /** The dark, high-contrast frame of the floor screens (till, bar, kitchen). */
 export default function TerrainLayout({ children }: { children: ReactNode }) {
-    const { tenant } = usePage().props;
+    const { tenant, status } = usePage().props;
     const site = tenant?.establishments.find((site) => site.id === tenant.current_establishment_id);
 
     return (
@@ -32,6 +33,7 @@ export default function TerrainLayout({ children }: { children: ReactNode }) {
             </header>
             <main className="flex flex-1 flex-col gap-4 p-4">
                 <SubscriptionBanner />
+                {status && <Banner tone="success">{status}</Banner>}
                 {children}
             </main>
         </div>

@@ -7,6 +7,7 @@ mod organization_access;
 mod organizations;
 mod pins;
 mod rls;
+mod shifts;
 mod staffing;
 mod stock;
 mod tables;
