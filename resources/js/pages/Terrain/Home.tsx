@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { Armchair, Banknote, LockKeyhole, MonitorSmartphone, ShoppingBasket, Users } from 'lucide-react';
+import { Armchair, Banknote, ChefHat, LockKeyhole, MonitorSmartphone, ShoppingBasket, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { AmountField } from '@/components/shifts/AmountField';
@@ -30,13 +30,16 @@ export default function TerrainHome({ tables, till }: Props) {
         return (
             <>
                 <Head title="Espace terrain" />
-                <Card className="flex flex-1 items-center justify-center">
+                <Card className="flex flex-1 flex-col items-center justify-center gap-4">
                     <EmptyState
                         icon={MonitorSmartphone}
                         title={`Espace ${user ? roleLabels[user.role].toLowerCase() : 'terrain'}`}
                     >
-                        Les écrans de bar et de cuisine arriveront ici dans les prochaines versions.
+                        Les commandes à préparer s'affichent sur votre écran de préparation.
                     </EmptyState>
+                    <ButtonLink href="/preparation" size="touch" icon={ChefHat}>
+                        Ouvrir l'écran de préparation
+                    </ButtonLink>
                 </Card>
             </>
         );

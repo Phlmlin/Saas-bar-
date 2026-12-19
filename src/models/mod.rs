@@ -16,7 +16,7 @@ mod user;
 
 pub use category::{Category, CategoryPolicy};
 pub use establishment::{Establishment, EstablishmentFactory, EstablishmentPolicy};
-pub use order::{Order, OrderItem, OrderPolicy, OrderStatus, PrepStatus, serves_guests};
+pub use order::{Order, OrderItem, OrderPolicy, OrderStatus, PrepStatus, serves_guests, stations_of};
 pub use organization::{Organization, OrganizationFactory, OrganizationPolicy, OrganizationStatus};
 pub use payment::{Payment, PaymentMethod};
 pub use plan::{Plan, PlanFactory};

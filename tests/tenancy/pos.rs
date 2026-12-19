@@ -12,18 +12,18 @@ use laravel::testing::prelude::*;
 
 use crate::fixtures::{category, product, staff, tenant, tenant_with_status};
 
-struct Bar {
-    establishment: Establishment,
-    cashier: User,
-    server: User,
-    regab: Product,
-    brochette: Product,
-    shift: Shift,
-    table: Table,
+pub(crate) struct Bar {
+    pub(crate) establishment: Establishment,
+    pub(crate) cashier: User,
+    pub(crate) server: User,
+    pub(crate) regab: Product,
+    pub(crate) brochette: Product,
+    pub(crate) shift: Shift,
+    pub(crate) table: Table,
 }
 
 /// A site with its till open, two products on the menu and a table.
-async fn bar(establishment: Establishment) -> laravel::Result<Bar> {
+pub(crate) async fn bar(establishment: Establishment) -> laravel::Result<Bar> {
     let cashier = staff(&establishment, Role::Cashier).await?;
     let server = staff(&establishment, Role::Server).await?;
     let drinks = category(&establishment, "Bières").await?;
@@ -63,7 +63,12 @@ async fn bar(establishment: Establishment) -> laravel::Result<Bar> {
     })
 }
 
-async fn priced(category: &Category, name: &str, price: i64, destination: Destination) -> laravel::Result<Product> {
+pub(crate) async fn priced(
+    category: &Category,
+    name: &str,
+    price: i64,
+    destination: Destination,
+) -> laravel::Result<Product> {
     as_owner(async || {
         create!(Product {
             organization_id: category.organization_id,
@@ -83,7 +88,7 @@ fn new_order(key: Uuid, table: Option<&Table>, lines: serde_json::Value) -> serd
     json!({ "offline_client_id": key, "table_id": table.map(|table| table.id), "lines": lines })
 }
 
-async fn orders_of(establishment: &Establishment) -> laravel::Result<Vec<Order>> {
+pub(crate) async fn orders_of(establishment: &Establishment) -> laravel::Result<Vec<Order>> {
     let id = establishment.id;
     as_owner(async || {
         Order::query()
@@ -95,7 +100,7 @@ async fn orders_of(establishment: &Establishment) -> laravel::Result<Vec<Order>>
     .await
 }
 
-async fn items_of(order: &Order) -> laravel::Result<Vec<OrderItem>> {
+pub(crate) async fn items_of(order: &Order) -> laravel::Result<Vec<OrderItem>> {
     let id = order.id;
     as_owner(async || {
         OrderItem::query()
@@ -119,7 +124,7 @@ async fn payments_of(order: &Order) -> laravel::Result<Vec<Payment>> {
     .await
 }
 
-async fn reload<T: Clone>(work: impl AsyncFnOnce() -> laravel::Result<T>) -> laravel::Result<T> {
+pub(crate) async fn reload<T: Clone>(work: impl AsyncFnOnce() -> laravel::Result<T>) -> laravel::Result<T> {
     as_owner(work).await
 }
 
@@ -142,7 +147,7 @@ async fn refused(query: db::Query<'_>) -> bool {
 }
 
 /// Takes a first round of two Régab and one brochette at the table, as the server.
-async fn first_round(app: &Application, b: &Bar) -> laravel::Result<Order> {
+pub(crate) async fn first_round(app: &Application, b: &Bar) -> laravel::Result<Order> {
     app.post(format!("/establishments/{}/orders", b.establishment.id))
         .acting_as(&b.server)
         .json(new_order(

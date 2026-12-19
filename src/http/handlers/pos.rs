@@ -6,8 +6,10 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 
 use crate::actions::shifts;
-use crate::http::handlers::establishments::tables;
-use crate::models::{Category, Establishment, Order, OrderItem, OrderStatus, PrepStatus, Product, User, serves_guests};
+use crate::events::ServiceUpdated;
+use crate::models::{
+    Category, Establishment, Order, OrderItem, OrderStatus, PrepStatus, Product, Table, User, serves_guests,
+};
 
 /// Which bill the till opens on: an order already running, or a table to start one on.
 #[laravel::query]
@@ -98,8 +100,59 @@ pub async fn show(
         })
         .collect();
 
-    let running: Vec<RunningOrder> = Order::query()
-        .filter(Order::establishment_id.eq(establishment.id))
+    let id = establishment.id;
+    let service = inertia::on(&ServiceUpdated { establishment_id: id })?;
+    let (table, order) = (selection.table, selection.order);
+
+    Ok(inertia::render(
+        "Pos/Show",
+        props! {
+            "establishment" => establishment.clone(),
+            categories,
+            "products" => menu,
+            "tables" => inertia::lazy(async move || tables_of(id).await).live(service.clone()),
+            "orders" => inertia::lazy(async move || running_of(id).await).live(service.clone()),
+            "ticket" => inertia::lazy(async move || {
+                // A table with a running bill opens that bill.
+                let order_id = match (order, table) {
+                    (Some(order), _) => Some(order),
+                    (None, Some(table)) => running_of(id)
+                        .await?
+                        .into_iter()
+                        .find(|order| order.table_id == Some(table))
+                        .map(|order| order.id),
+                    (None, None) => None,
+                };
+                match order_id {
+                    Some(order_id) => ticket_of(id, order_id).await,
+                    None => Ok(None),
+                }
+            })
+            .live(service.clone()),
+            "selected_table_id" => selection.table,
+            "till_open" => inertia::lazy(async move || till_open(id).await)
+                .live(service),
+            "new_order_key" => laravel::str::uuid(),
+        },
+    ))
+}
+
+async fn till_open(establishment_id: i64) -> laravel::Result<bool> {
+    Ok(shifts::open_shift_of(establishment_id).await?.is_some())
+}
+
+async fn tables_of(establishment_id: i64) -> laravel::Result<Vec<Table>> {
+    Table::query()
+        .filter(Table::establishment_id.eq(establishment_id))
+        .order_by(Table::zone.asc())
+        .order_by(Table::name.asc())
+        .get()
+        .await
+}
+
+async fn running_of(establishment_id: i64) -> laravel::Result<Vec<RunningOrder>> {
+    Ok(Order::query()
+        .filter(Order::establishment_id.eq(establishment_id))
         .filter(Order::status.is_in([
             OrderStatus::Open,
             OrderStatus::Sent,
@@ -118,42 +171,13 @@ pub async fn show(
             total_xaf: order.total_xaf,
             created_at: order.created_at,
         })
-        .collect();
-
-    // A table with a running bill opens that bill.
-    let order_id = selection.order.or_else(|| {
-        selection
-            .table
-            .and_then(|table| running.iter().find(|order| order.table_id == Some(table)))
-            .map(|order| order.id)
-    });
-    let ticket = match order_id {
-        Some(order_id) => ticket_of(&establishment, order_id).await?,
-        None => None,
-    };
-    let till_open = shifts::open_shift_of(establishment.id).await?.is_some();
-    let tables = tables::tables_of(&establishment).await?;
-
-    Ok(inertia::render(
-        "Pos/Show",
-        props! {
-            establishment,
-            categories,
-            "products" => menu,
-            tables,
-            "orders" => running,
-            ticket,
-            "selected_table_id" => selection.table,
-            till_open,
-            "new_order_key" => laravel::str::uuid(),
-        },
-    ))
+        .collect())
 }
 
-async fn ticket_of(establishment: &Establishment, order_id: i64) -> laravel::Result<Option<Ticket>> {
+async fn ticket_of(establishment_id: i64, order_id: i64) -> laravel::Result<Option<Ticket>> {
     let Some(order) = Order::query()
         .filter(Order::id.eq(order_id))
-        .filter(Order::establishment_id.eq(establishment.id))
+        .filter(Order::establishment_id.eq(establishment_id))
         .first()
         .await?
     else {

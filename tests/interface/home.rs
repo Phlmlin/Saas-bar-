@@ -19,9 +19,13 @@ async fn the_home_page_sends_each_role_to_its_space(app: Application) -> laravel
     let manager = staff(&a.establishment, Role::Manager).await?;
     app.get("/").acting_as(&manager).await.assert_redirect_to("/dashboard");
 
-    for role in [Role::Cashier, Role::Server, Role::Bar, Role::Kitchen] {
+    for role in [Role::Cashier, Role::Server] {
         let member = staff(&a.establishment, role).await?;
         app.get("/").acting_as(&member).await.assert_redirect_to("/terrain");
+    }
+    for role in [Role::Bar, Role::Kitchen] {
+        let member = staff(&a.establishment, role).await?;
+        app.get("/").acting_as(&member).await.assert_redirect_to("/preparation");
     }
 
     Ok(())

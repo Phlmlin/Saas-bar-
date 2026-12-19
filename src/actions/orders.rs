@@ -2,6 +2,8 @@
 //! each sale leaves the stock through a `sale` movement. Every function runs in a savepoint, so a
 //! refused line leaves nothing behind even though the request transaction is committed.
 
+use std::collections::HashSet;
+
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::numeric::Decimal;
@@ -9,9 +11,10 @@ use laravel::str::Uuid;
 use laravel::validation::invalid;
 
 use crate::actions::{shifts, stock};
+use crate::events::ServiceUpdated;
 use crate::models::{
-    Establishment, Order, OrderItem, OrderStatus, Payment, PaymentMethod, PrepStatus, Product, Shift, Table,
-    TableStatus, User,
+    Destination, Establishment, Order, OrderItem, OrderStatus, Payment, PaymentMethod, PrepStatus, Product, Shift,
+    Table, TableStatus, User,
 };
 
 pub const MAX_LINES: usize = 50;
@@ -81,13 +84,16 @@ pub async fn open(
     })
     .await;
 
-    match opened {
+    let order = match opened {
         Err(error) if db::is_unique_violation(&error) => match recorded(establishment, offline_client_id).await? {
-            Some(order) => Ok(order),
-            None => Err(error),
+            Some(order) => order,
+            None => return Err(error),
         },
-        result => result,
-    }
+        result => result?,
+    };
+    announce(order.establishment_id).await?;
+
+    Ok(order)
 }
 
 /// Adds a round to a bill still unpaid. `known_items` is the number of lines the till showed:
@@ -113,7 +119,9 @@ pub async fn add_round(user: &User, order: &mut Order, known_items: u64, lines: 
         })
         .await
     })
-    .await
+    .await?;
+
+    announce(order.establishment_id).await
 }
 
 /// Records how the bill was paid: one method, or two for a split payment. The parts must add up
@@ -170,7 +178,9 @@ pub async fn settle(user: &User, order: &mut Order, tenders: Vec<Tender>) -> lar
         .await?;
         release_table(order).await
     })
-    .await
+    .await?;
+
+    announce(order.establishment_id).await
 }
 
 /// The guests asked for the bill: the floor plan shows it in amber.
@@ -186,7 +196,121 @@ pub async fn request_bill(order: &Order) -> laravel::Result<()> {
     update!(table {
         status: TableStatus::BillRequested
     })
-    .await
+    .await?;
+
+    announce(order.establishment_id).await
+}
+
+/// The step after `from` on the bar and kitchen screens.
+pub fn next_step(from: PrepStatus) -> Option<PrepStatus> {
+    match from {
+        PrepStatus::Pending => Some(PrepStatus::Preparing),
+        PrepStatus::Preparing => Some(PrepStatus::Ready),
+        PrepStatus::Ready => Some(PrepStatus::Served),
+        PrepStatus::Served | PrepStatus::Cancelled => None,
+    }
+}
+
+/// Moves the lines of `station` that are at `from` one step further. Naming the step the screen
+/// showed makes a second tap, or a colleague's tap on the same card, change nothing instead of
+/// skipping a step. Returns how many lines moved.
+pub async fn advance(order: &mut Order, station: Destination, from: PrepStatus) -> laravel::Result<u64> {
+    let Some(to) = next_step(from) else {
+        invalid!(from => "Ces articles ne sont plus en préparation.");
+    };
+    if station == Destination::None {
+        invalid!(station => "Choisissez le bar ou la cuisine.");
+    }
+
+    let moved = db::transaction(async |_| {
+        *order = locked_order(order.id).await?;
+        let prepared = prepared_products(order, station).await?;
+        let moved = update!(OrderItem::query()
+            .filter(OrderItem::order_id.eq(order.id))
+            .filter(OrderItem::prep_status.eq(from))
+            .filter(OrderItem::product_id.is_in(prepared)) {
+            prep_status: to,
+        })
+        .await?;
+        if moved > 0 {
+            follow_preparation(order).await?;
+        }
+
+        Ok(moved)
+    })
+    .await?;
+
+    if moved > 0 {
+        announce(order.establishment_id).await?;
+    }
+
+    Ok(moved)
+}
+
+/// Keeps a running bill in step with its lines: ready once the bar and the kitchen have
+/// everything ready, served once all of it left the pass. A paid bill stays paid.
+async fn follow_preparation(order: &mut Order) -> laravel::Result<()> {
+    if !matches!(
+        order.status,
+        OrderStatus::Sent | OrderStatus::Ready | OrderStatus::Served
+    ) {
+        return Ok(());
+    }
+
+    let items = OrderItem::query()
+        .filter(OrderItem::order_id.eq(order.id))
+        .filter(OrderItem::prep_status.ne(PrepStatus::Cancelled))
+        .get()
+        .await?;
+    let product_ids: Vec<i64> = items.iter().map(|item| item.product_id).collect();
+    let prepared: HashSet<i64> = Product::query()
+        .filter(Product::id.is_in(product_ids))
+        .filter(Product::destination.ne(Destination::None))
+        .get()
+        .await?
+        .into_iter()
+        .map(|product| product.id)
+        .collect();
+    let steps: Vec<PrepStatus> = items
+        .iter()
+        .filter(|item| prepared.contains(&item.product_id))
+        .map(|item| item.prep_status)
+        .collect();
+    if steps.is_empty() {
+        return Ok(());
+    }
+
+    let status = if steps.iter().all(|step| *step == PrepStatus::Served) {
+        OrderStatus::Served
+    } else if steps
+        .iter()
+        .all(|step| matches!(step, PrepStatus::Ready | PrepStatus::Served))
+    {
+        OrderStatus::Ready
+    } else {
+        OrderStatus::Sent
+    };
+    if status != order.status {
+        update!(order { status }).await?;
+    }
+
+    Ok(())
+}
+
+async fn prepared_products(order: &Order, station: Destination) -> laravel::Result<Vec<i64>> {
+    Ok(Product::query()
+        .filter(Product::establishment_id.eq(order.establishment_id))
+        .filter(Product::destination.eq(station))
+        .get()
+        .await?
+        .into_iter()
+        .map(|product| product.id)
+        .collect())
+}
+
+/// Tells the site's screens to refresh. Sent after the request commits.
+async fn announce(establishment_id: i64) -> laravel::Result<()> {
+    ServiceUpdated { establishment_id }.dispatch().await
 }
 
 async fn add_lines(user: &User, order: &mut Order, lines: Vec<Line>) -> laravel::Result<()> {

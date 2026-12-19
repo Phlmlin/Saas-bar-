@@ -3,6 +3,7 @@ import {
     Banknote,
     BookOpen,
     Building2,
+    ChefHat,
     CreditCard,
     LayoutDashboard,
     Landmark,
@@ -53,6 +54,7 @@ export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] 
                 { label: 'Stocks', href: '/stock', icon: Warehouse },
                 { label: 'Tables', href: '/tables', icon: Armchair },
                 { label: 'Caisses', href: '/shifts', icon: Banknote },
+                { label: 'Bar et cuisine', href: '/preparation', icon: ChefHat },
             ];
         }
         default:

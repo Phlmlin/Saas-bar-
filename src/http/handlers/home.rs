@@ -1,7 +1,7 @@
 use laravel::auth::Auth;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, dashboard, session, terrain};
+use crate::http::handlers::{admin, dashboard, preparation, session, terrain};
 use crate::models::{Role, User};
 
 /// Sends each account to its own space: the platform admin, the owner's and manager's
@@ -15,6 +15,7 @@ pub async fn show(auth: Auth<User>) -> laravel::Result<Redirect> {
     Ok(match user.role {
         Role::SuperAdmin => redirect!(admin::dashboard::show),
         Role::Owner | Role::Manager => redirect!(dashboard::show),
-        Role::Cashier | Role::Server | Role::Bar | Role::Kitchen => redirect!(terrain::show),
+        Role::Cashier | Role::Server => redirect!(terrain::show),
+        Role::Bar | Role::Kitchen => redirect!(preparation::show),
     })
 }
