@@ -8,7 +8,8 @@ use serde::Serialize;
 use crate::actions::{pin, shifts};
 use crate::events::ServiceUpdated;
 use crate::models::{
-    Category, Establishment, Order, OrderItem, OrderStatus, PrepStatus, Product, Table, User, serves_guests,
+    Category, CustomerTab, Establishment, Order, OrderItem, OrderStatus, PrepStatus, Product, Table, User,
+    serves_guests,
 };
 
 /// Which bill the till opens on: an order already running, or a table to start one on.
@@ -134,8 +135,20 @@ pub async fn show(
                 .live(service),
             "new_order_key" => laravel::str::uuid(),
             "approvers" => inertia::lazy(async || pin::approvers().await),
+            "customer_tabs" => inertia::lazy(async move || open_tabs_of(id).await),
         },
     ))
+}
+
+/// The tabs a bill can go on, with what they owe: the till warns before the limit, the server
+/// enforces it.
+async fn open_tabs_of(establishment_id: i64) -> laravel::Result<Vec<CustomerTab>> {
+    CustomerTab::query()
+        .filter(CustomerTab::establishment_id.eq(establishment_id))
+        .filter(CustomerTab::is_active.eq(true))
+        .order_by(CustomerTab::customer_name.asc())
+        .get()
+        .await
 }
 
 async fn till_open(establishment_id: i64) -> laravel::Result<bool> {

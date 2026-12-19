@@ -19,4 +19,7 @@ export const auditActions: Record<string, { label: string; tone: Tone }> = {
     'pin.refused': { label: 'Code PIN refusé', tone: 'danger' },
     'cancellations.repeated': { label: 'Annulations répétées', tone: 'warning' },
     'stock.critical': { label: 'Stock critique', tone: 'warning' },
+    'tab.limit_override': { label: "Plafond d'ardoise dépassé", tone: 'warning' },
+    'customer_tab.opened': { label: 'Ardoise ouverte', tone: 'primary' },
+    'customer_tab.limit_changed': { label: "Plafond d'ardoise modifié", tone: 'primary' },
 };

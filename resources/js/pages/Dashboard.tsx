@@ -62,7 +62,11 @@ export default function Dashboard({ indicators, alerts }: Props) {
             />
 
             <section aria-label="Indicateurs du jour" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Indicator label="Encaissé aujourd'hui" icon={Wallet} hint="Espèces, mobile money et carte">
+                <Indicator
+                    label="Encaissé aujourd'hui"
+                    icon={Wallet}
+                    hint="Espèces, mobile money, carte et remboursements d'ardoise"
+                >
                     {formatXaf(indicators.revenue_today_xaf)}
                 </Indicator>
                 <Indicator
@@ -79,7 +83,7 @@ export default function Dashboard({ indicators, alerts }: Props) {
                 <Indicator
                     label="Alertes du jour"
                     icon={BellRing}
-                    hint="Écarts, annulations, stocks, PIN"
+                    hint="Écarts, annulations, stocks, PIN, ardoises"
                     tone={indicators.alerts_today > 0 ? 'warning' : undefined}
                 >
                     {indicators.alerts_today}

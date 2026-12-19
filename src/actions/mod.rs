@@ -7,4 +7,5 @@ pub mod pin;
 pub mod shifts;
 pub mod stock;
 pub mod subscriptions;
+pub mod tabs;
 pub mod tenancy;

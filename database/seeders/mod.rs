@@ -6,7 +6,8 @@ use laravel::numeric::Decimal;
 use crate::actions::stock;
 
 use crate::models::{
-    Category, Destination, Establishment, Organization, OrganizationStatus, Plan, Product, Role, Table, User,
+    Category, CustomerTab, Destination, Establishment, Organization, OrganizationStatus, Plan, Product, Role, Table,
+    User,
 };
 
 /// Demo accounts for local development; every password is `password`.
@@ -74,7 +75,8 @@ pub async fn database() -> laravel::Result<()> {
 
     demo_catalog(&maquis).await?;
     demo_stock(&maquis, &manager).await?;
-    demo_floor_plan(&maquis).await
+    demo_floor_plan(&maquis).await?;
+    demo_tabs(&maquis).await
 }
 
 /// The plans the super admin can sell, so the payment validation form has choices.
@@ -222,6 +224,25 @@ async fn demo_floor_plan(establishment: &Establishment) -> laravel::Result<()> {
             })
             .await?;
         }
+    }
+
+    Ok(())
+}
+
+/// Two regulars with a tab and no debt yet, so the till can put a bill on one.
+async fn demo_tabs(establishment: &Establishment) -> laravel::Result<()> {
+    for (customer_name, phone, credit_limit_xaf) in [
+        ("Paul Mba", Some("077 12 34 56"), 30_000_i64),
+        ("Mireille Ondo", None, 15_000),
+    ] {
+        create!(CustomerTab {
+            organization_id: establishment.organization_id,
+            establishment_id: establishment.id,
+            customer_name,
+            phone: phone.map(str::to_owned),
+            credit_limit_xaf,
+        })
+        .await?;
     }
 
     Ok(())

@@ -1,5 +1,6 @@
 mod audit_log;
 mod category;
+mod customer_tab;
 mod establishment;
 mod order;
 mod organization;
@@ -17,6 +18,7 @@ mod user;
 
 pub use audit_log::{AuditLog, AuditLogPolicy};
 pub use category::{Category, CategoryPolicy};
+pub use customer_tab::{CustomerTab, CustomerTabPolicy, TabTransaction, TabTransactionType};
 pub use establishment::{Establishment, EstablishmentFactory, EstablishmentPolicy};
 pub use order::{Order, OrderItem, OrderPolicy, OrderStatus, PrepStatus, serves_guests, stations_of};
 pub use organization::{Organization, OrganizationFactory, OrganizationPolicy, OrganizationStatus};

@@ -1,4 +1,5 @@
 pub mod categories;
+pub mod customer_tabs;
 pub mod inventories;
 pub mod losses;
 pub mod orders;

@@ -15,4 +15,5 @@ mod staffing;
 mod stock;
 mod supervision;
 mod tables;
+mod tabs;
 mod users;

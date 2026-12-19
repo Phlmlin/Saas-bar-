@@ -9,13 +9,15 @@ use crate::actions::alerts::ALERTS;
 use crate::events::SupervisionUpdated;
 use crate::http::handlers::current_establishment;
 use crate::models::{
-    AuditLog, Establishment, Order, OrderStatus, Payment, PaymentMethod, Role, Shift, ShiftStatus, User,
+    AuditLog, Establishment, Order, OrderStatus, Payment, PaymentMethod, Role, Shift, ShiftStatus, TabTransaction,
+    TabTransactionType, User,
 };
 
 /// The day's figures, worked out by the server from what the tills recorded.
 #[derive(Serialize)]
 struct Indicators {
-    /// Payments recorded since midnight, tabs excluded: money actually received.
+    /// Payments recorded since midnight, tabs excluded, plus money paid back on tabs: what was
+    /// actually received.
     revenue_today_xaf: i64,
     /// The sum of the gaps of the tills closed since midnight (negative: money missing).
     discrepancy_today_xaf: i64,
@@ -81,7 +83,16 @@ async fn indicators_of(sites: Vec<i64>) -> laravel::Result<Indicators> {
         .await?
         .iter()
         .map(|payment| payment.amount_xaf)
-        .sum();
+        .sum::<i64>()
+        + TabTransaction::query()
+            .filter(TabTransaction::establishment_id.is_in(sites.clone()))
+            .filter(TabTransaction::kind.eq(TabTransactionType::Repayment))
+            .filter(TabTransaction::created_at.ge(since))
+            .get()
+            .await?
+            .iter()
+            .map(|repayment| repayment.amount_xaf)
+            .sum::<i64>();
     let closings = Shift::query()
         .filter(Shift::establishment_id.is_in(sites.clone()))
         .filter(Shift::status.eq(ShiftStatus::Closed))

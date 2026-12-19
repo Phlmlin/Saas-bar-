@@ -157,8 +157,14 @@ l'argent en caisse).
 ## Supervision et alertes au propriétaire
 
 - Événement `SupervisionUpdated` sur le canal privé `organizations.{id}.supervision`, autorisé aux propriétaires et gérants actifs de l'organisation (`supervises`). Charge utile : `organization_id` seul. Émis par les ventes, tournées, encaissements, corrections, clôtures et alertes.
-- `/dashboard` (props `live`) : encaissé depuis minuit (Africa/Libreville, ardoises exclues), somme des écarts des caisses clôturées depuis minuit, commandes non encaissées, alertes du jour, dix dernières alertes. Le propriétaire voit le site choisi ou tous ses sites ; le gérant, son site. Sans Reverb, actualisation toutes les 30 s.
-- Les alertes sont des lignes de `audit_logs` (`actions::alerts::ALERTS`) : `shift.discrepancy`, `pin.refused`, `cancellations.repeated` (troisième annulation par la même personne depuis l'ouverture de la caisse, une seule alerte) et `stock.critical` (vente qui fait passer un produit à son seuil d'alerte ; produits sans seuil exclus).
+- `/dashboard` (props `live`) : encaissé depuis minuit (Africa/Libreville, commandes mises sur ardoise exclues, remboursements d'ardoise inclus), somme des écarts des caisses clôturées depuis minuit, commandes non encaissées, alertes du jour, dix dernières alertes. Le propriétaire voit le site choisi ou tous ses sites ; le gérant, son site. Sans Reverb, actualisation toutes les 30 s.
+- Les alertes sont des lignes de `audit_logs` (`actions::alerts::ALERTS`) : `shift.discrepancy`, `pin.refused`, `cancellations.repeated` (troisième annulation par la même personne depuis l'ouverture de la caisse, une seule alerte) `stock.critical` (vente qui fait passer un produit à son seuil d'alerte ; produits sans seuil exclus) et `tab.limit_override` (ardoise poussée au-delà de son plafond avec le PIN d'un gérant).
+
+## Ardoises clients
+
+- `customer_tabs` (fiche, plafond, solde) et `tab_transactions` (charges et remboursements, en ajout uniquement). Ouverture et modification par le propriétaire ou le gérant (`customer_tab.opened`, `customer_tab.limit_changed` au journal) ; consultation par la caisse et le service du site.
+- Caisse : moyen « Ardoise » dans la modale d'encaissement, seul ou en paiement mixte. Le serveur verrouille l'ardoise, refuse une ardoise fermée ou d'un autre site, et refuse le dépassement du plafond sauf PIN d'un gérant (vérifié hors savepoint pour qu'un PIN faux reste au journal).
+- Remboursement (`POST /customer-tabs/{id}/repayments`) par la caisse ou le gérant : caisse ouverte obligatoire (même verrou que les ventes et la clôture), montant au plus égal au solde, moyen hors ardoise ; il compte dans le montant attendu de la clôture à l'aveugle.
 
 ## Isolation côté serveur
 

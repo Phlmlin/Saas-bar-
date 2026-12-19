@@ -19,6 +19,7 @@ import type { Category } from '@/types/catalog';
 import type { Approver, MenuItem, RunningOrder, Ticket } from '@/types/pos';
 import { orderStatuses, prepStatuses } from '@/types/pos';
 import type { DiningTable } from '@/types/tables';
+import type { CustomerTab } from '@/types/tabs';
 import { byZone } from '@/types/tables';
 
 interface Props {
@@ -34,6 +35,7 @@ interface Props {
     new_order_key: string;
     /** The owners and site managers who may approve a correction with their PIN. */
     approvers: Approver[];
+    customer_tabs: CustomerTab[];
 }
 
 /** A round being built: product id and quantity, priced only for display. */
@@ -55,6 +57,7 @@ export default function PosShow(props: Props) {
         till_open,
         new_order_key,
         approvers,
+        customer_tabs,
     } = props;
     const canWrite = useCanWrite();
     const errors = usePage().props.errors as Record<string, string>;
@@ -402,7 +405,13 @@ export default function PosShow(props: Props) {
                 />
             )}
             {paying && ticket && (
-                <PaymentDialog ticket={ticket} onClose={() => setPaying(false)} onPaid={() => setTableId(null)} />
+                <PaymentDialog
+                    ticket={ticket}
+                    tabs={customer_tabs}
+                    approvers={approvers}
+                    onClose={() => setPaying(false)}
+                    onPaid={() => setTableId(null)}
+                />
             )}
         </>
     );
