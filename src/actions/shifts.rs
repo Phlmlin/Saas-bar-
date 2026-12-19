@@ -6,7 +6,9 @@ use laravel::time::Timestamp;
 use laravel::validation::invalid;
 use serde_json::json;
 
-use crate::actions::audit::{self, Entry};
+use crate::actions::alerts;
+use crate::actions::audit::Entry;
+use crate::events::SupervisionUpdated;
 
 use crate::models::{Establishment, Payment, PaymentMethod, Shift, ShiftStatus, User};
 
@@ -98,7 +100,7 @@ pub async fn close(user: &User, shift: &mut Shift, count: Count) -> laravel::Res
     .await?;
 
     if discrepancy != 0 {
-        audit::record(
+        alerts::raise(
             user,
             Entry {
                 organization_id: shift.organization_id,
@@ -113,6 +115,12 @@ pub async fn close(user: &User, shift: &mut Shift, count: Count) -> laravel::Res
                 reason: note,
             },
         )
+        .await?;
+    } else {
+        SupervisionUpdated {
+            organization_id: shift.organization_id,
+        }
+        .dispatch()
         .await?;
     }
 

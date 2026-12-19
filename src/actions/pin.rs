@@ -6,7 +6,8 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::invalid;
 use serde::Serialize;
 
-use crate::actions::audit::{self, Entry};
+use crate::actions::alerts;
+use crate::actions::audit::Entry;
 use crate::models::User;
 
 /// Failed approvals allowed per approver before the PIN is locked for the hour.
@@ -55,7 +56,7 @@ pub async fn approve(user: &User, establishment_id: i64, approval: &Approval, ac
     if !accepted {
         rate_limit::hit(&key, APPROVAL_ATTEMPTS).await?;
         if let Some(organization_id) = user.organization_id {
-            audit::record(
+            alerts::raise(
                 user,
                 Entry {
                     organization_id,

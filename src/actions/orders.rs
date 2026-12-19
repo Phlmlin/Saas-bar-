@@ -11,7 +11,7 @@ use laravel::str::Uuid;
 use laravel::validation::invalid;
 
 use crate::actions::{shifts, stock};
-use crate::events::ServiceUpdated;
+use crate::events::{ServiceUpdated, SupervisionUpdated};
 use crate::models::{
     Destination, Establishment, Order, OrderItem, OrderStatus, Payment, PaymentMethod, PrepStatus, Product, Shift,
     Table, TableStatus, User,
@@ -91,7 +91,7 @@ pub async fn open(
         },
         result => result?,
     };
-    announce(order.establishment_id).await?;
+    announce(&order).await?;
 
     Ok(order)
 }
@@ -121,7 +121,7 @@ pub async fn add_round(user: &User, order: &mut Order, known_items: u64, lines: 
     })
     .await?;
 
-    announce(order.establishment_id).await
+    announce(order).await
 }
 
 /// Records how the bill was paid: one method, or two for a split payment. The parts must add up
@@ -180,7 +180,7 @@ pub async fn settle(user: &User, order: &mut Order, tenders: Vec<Tender>) -> lar
     })
     .await?;
 
-    announce(order.establishment_id).await
+    announce(order).await
 }
 
 /// The guests asked for the bill: the floor plan shows it in amber.
@@ -198,7 +198,7 @@ pub async fn request_bill(order: &Order) -> laravel::Result<()> {
     })
     .await?;
 
-    announce(order.establishment_id).await
+    announce(order).await
 }
 
 /// The step after `from` on the bar and kitchen screens.
@@ -241,7 +241,11 @@ pub async fn advance(order: &mut Order, station: Destination, from: PrepStatus) 
     .await?;
 
     if moved > 0 {
-        announce(order.establishment_id).await?;
+        ServiceUpdated {
+            establishment_id: order.establishment_id,
+        }
+        .dispatch()
+        .await?;
     }
 
     Ok(moved)
@@ -308,9 +312,18 @@ async fn prepared_products(order: &Order, station: Destination) -> laravel::Resu
         .collect())
 }
 
-/// Tells the site's screens to refresh. Sent after the request commits.
-pub(crate) async fn announce(establishment_id: i64) -> laravel::Result<()> {
-    ServiceUpdated { establishment_id }.dispatch().await
+/// Tells the site's screens and the owner's dashboard to refresh. Sent after the request commits.
+pub(crate) async fn announce(order: &Order) -> laravel::Result<()> {
+    ServiceUpdated {
+        establishment_id: order.establishment_id,
+    }
+    .dispatch()
+    .await?;
+    SupervisionUpdated {
+        organization_id: order.organization_id,
+    }
+    .dispatch()
+    .await
 }
 
 async fn add_lines(user: &User, order: &mut Order, lines: Vec<Line>) -> laravel::Result<()> {

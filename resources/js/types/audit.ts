@@ -17,4 +17,6 @@ export const auditActions: Record<string, { label: string; tone: Tone }> = {
     'order.cancelled': { label: 'Ticket supprimé', tone: 'danger' },
     'shift.discrepancy': { label: 'Écart de caisse', tone: 'danger' },
     'pin.refused': { label: 'Code PIN refusé', tone: 'danger' },
+    'cancellations.repeated': { label: 'Annulations répétées', tone: 'warning' },
+    'stock.critical': { label: 'Stock critique', tone: 'warning' },
 };

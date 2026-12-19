@@ -154,6 +154,12 @@ l'argent en caisse).
 - Stock : une ligne annulée avant le début de la préparation revient en stock (`cancellation_restock`) ; une ligne déjà commencée reste sortie (consommée).
 - Journal `/audit-logs` en lecture seule : propriétaire (tous les sites, filtre par site) et gérant (son site). La clôture d'une caisse avec un écart non nul y inscrit `shift.discrepancy`.
 
+## Supervision et alertes au propriétaire
+
+- Événement `SupervisionUpdated` sur le canal privé `organizations.{id}.supervision`, autorisé aux propriétaires et gérants actifs de l'organisation (`supervises`). Charge utile : `organization_id` seul. Émis par les ventes, tournées, encaissements, corrections, clôtures et alertes.
+- `/dashboard` (props `live`) : encaissé depuis minuit (Africa/Libreville, ardoises exclues), somme des écarts des caisses clôturées depuis minuit, commandes non encaissées, alertes du jour, dix dernières alertes. Le propriétaire voit le site choisi ou tous ses sites ; le gérant, son site. Sans Reverb, actualisation toutes les 30 s.
+- Les alertes sont des lignes de `audit_logs` (`actions::alerts::ALERTS`) : `shift.discrepancy`, `pin.refused`, `cancellations.repeated` (troisième annulation par la même personne depuis l'ouverture de la caisse, une seule alerte) et `stock.critical` (vente qui fait passer un produit à son seuil d'alerte ; produits sans seuil exclus).
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.

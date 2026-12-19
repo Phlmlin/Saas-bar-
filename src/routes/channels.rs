@@ -1,10 +1,20 @@
 use laravel::broadcast::Channels;
 use laravel::prelude::*;
 
-use crate::models::User;
+use crate::models::{Role, User};
 
 pub fn routes(channel: &mut Channels) {
     channel.private("establishments.{establishment}.service", service);
+    channel.private("organizations.{organization}.supervision", supervision);
+}
+
+async fn supervision(Params(organization_id): Params<i64>, Authenticated(user): Authenticated<User>) -> bool {
+    supervises(&user, organization_id)
+}
+
+/// The dashboard of an organization is followed by its owners and managers.
+pub fn supervises(user: &User, organization_id: i64) -> bool {
+    user.is_active && matches!(user.role, Role::Owner | Role::Manager) && user.organization_id == Some(organization_id)
 }
 
 async fn service(Params(establishment_id): Params<i64>, Authenticated(user): Authenticated<User>) -> bool {

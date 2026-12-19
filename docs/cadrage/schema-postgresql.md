@@ -160,7 +160,7 @@ Ce document est la **source de vérité unique** pour les noms de tables, colonn
 - `before_data` (`JSONB`), `after_data` (`JSONB`), `reason` (`TEXT`)
 - `created_at`
 - `establishment_id` nullable (FK composite `(establishment_id, organization_id) -> establishments`) pour les futurs événements d'organisation ; `before_data`, `after_data`, `reason` nullables. Triggers refusant `UPDATE`, `DELETE`, `TRUNCATE` ; RLS : lecture dans le tenant, insertion seulement si `user_id = app_user_id()`
-- Actions enregistrées : `order_item.cancelled`, `order.discounted`, `order.cancelled` (suppression de ticket), `shift.discrepancy` (écart non nul à la clôture, montant signé), `pin.refused` (code PIN gérant erroné, `entity_id` = gérant visé)
+- Actions enregistrées : `order_item.cancelled`, `order.discounted`, `order.cancelled` (suppression de ticket), `shift.discrepancy` (écart non nul à la clôture, montant signé), `pin.refused` (code PIN gérant erroné, `entity_id` = gérant visé), `cancellations.repeated` (alerte : 3e annulation d'une même personne pendant la session de caisse), `stock.critical` (alerte : vente atteignant le seuil d'alerte)
 - Validation PIN : fonctions `SECURITY DEFINER` `pin_approvers()` (id, nom, rôle des propriétaires et des gérants du site ayant un PIN) et `approver_pin_hash(bigint)` ; le hash est toujours relu en base au moment de la validation
 
 ---

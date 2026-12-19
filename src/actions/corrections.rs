@@ -8,6 +8,7 @@ use laravel::numeric::Decimal;
 use laravel::validation::invalid;
 use serde_json::json;
 
+use crate::actions::alerts;
 use crate::actions::audit::{self, Entry};
 use crate::actions::orders::{announce, follow_preparation, locked_order, release_table};
 use crate::actions::pin::{self, Approval};
@@ -110,7 +111,8 @@ pub async fn cancel_item(
     })
     .await?;
 
-    announce(order.establishment_id).await
+    alerts::watch_cancellations(user, order.organization_id, order.establishment_id).await?;
+    announce(order).await
 }
 
 /// An exceptional discount on the whole bill, always approved by a manager. It replaces any
@@ -159,7 +161,7 @@ pub async fn discount(
     })
     .await?;
 
-    announce(order.establishment_id).await
+    announce(order).await
 }
 
 /// Deletes a whole ticket, always approved by a manager. The bill stays on record as cancelled;
@@ -225,7 +227,8 @@ pub async fn cancel_order(user: &User, order: &mut Order, reason: &str, approval
     })
     .await?;
 
-    announce(order.establishment_id).await
+    alerts::watch_cancellations(user, order.organization_id, order.establishment_id).await?;
+    announce(order).await
 }
 
 fn ensure_unpaid(order: &Order) -> laravel::Result<()> {
