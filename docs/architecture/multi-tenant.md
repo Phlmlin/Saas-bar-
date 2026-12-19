@@ -172,6 +172,14 @@ l'argent en caisse).
 - Chiffres sommés par PostgreSQL (`actions::reports`) depuis `payments` (par moyen), `tab_transactions` (remboursements), `orders` (tickets et remises, comptés au jour du premier paiement) et `shifts` clôturés (écarts). Ventes = espèces + mobile money + carte + ardoise ; encaissé = espèces + mobile money + carte + remboursements d'ardoise.
 - `/report-export` : même période et périmètre en CSV (séparateur `;`, BOM UTF-8, montants entiers en FCFA), une ligne par jour et par site puis le total ; les cellules qui commencent par `=`, `+`, `-` ou `@` sont neutralisées.
 
+## Mode hors-ligne
+
+- Une nouvelle commande prise sans réseau (ou dont l'envoi échoue sur une erreur réseau) est gardée dans IndexedDB (`resources/js/lib/offline.ts`) avec son `offline_client_id`, puis renvoyée automatiquement au retour du réseau et toutes les 20 s. Le serveur n'enregistre une clé qu'une fois : un renvoi ne vend jamais deux fois. La clé d'une commande hors-ligne est générée sur l'appareil (UUID v4 via `crypto.getRandomValues`, `crypto.randomUUID` n'existant pas en HTTP sur le réseau local).
+- Le serveur revérifie tout au renvoi (caisse ouverte, table libre, produits actifs). Une commande refusée (422) reste affichée sur la caisse avec son motif jusqu'à ce que le personnel la retire ; une session expirée ou un serveur injoignable laisse la commande en attente.
+- Tournées, encaissements, corrections, ardoises et clôtures exigent le réseau : ils dépendent de l'état de la commande côté serveur (`known_items`, totaux, PIN).
+- Indicateur réseau permanent des écrans terrain : « En ligne », « Hors-ligne — X commandes en attente », « Synchronisation » ou « X commandes refusées ».
+- `public/sw.js` (service worker, HTTPS ou localhost seulement) : ressources `/build` en cache, `/pos` et `/terrain` réseau d'abord avec leur dernière copie hors-ligne ; copies effacées dès qu'aucun utilisateur n'est connecté. `public/manifest.webmanifest` permet d'installer la caisse. En HTTP simple sur le réseau local, la file d'attente fonctionne mais une page fermée hors-ligne ne peut pas être rouverte.
+
 ## Isolation côté serveur
 
 1. `Authenticate`, puis `ensure_tenant_user` : compte actif rattaché à une organisation.
