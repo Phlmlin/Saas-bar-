@@ -249,7 +249,7 @@ pub async fn advance(order: &mut Order, station: Destination, from: PrepStatus) 
 
 /// Keeps a running bill in step with its lines: ready once the bar and the kitchen have
 /// everything ready, served once all of it left the pass. A paid bill stays paid.
-async fn follow_preparation(order: &mut Order) -> laravel::Result<()> {
+pub(crate) async fn follow_preparation(order: &mut Order) -> laravel::Result<()> {
     if !matches!(
         order.status,
         OrderStatus::Sent | OrderStatus::Ready | OrderStatus::Served
@@ -309,7 +309,7 @@ async fn prepared_products(order: &Order, station: Destination) -> laravel::Resu
 }
 
 /// Tells the site's screens to refresh. Sent after the request commits.
-async fn announce(establishment_id: i64) -> laravel::Result<()> {
+pub(crate) async fn announce(establishment_id: i64) -> laravel::Result<()> {
     ServiceUpdated { establishment_id }.dispatch().await
 }
 
@@ -373,7 +373,7 @@ async fn recorded(establishment: &Establishment, offline_client_id: Uuid) -> lar
         .await
 }
 
-async fn locked_order(order_id: i64) -> laravel::Result<Order> {
+pub(crate) async fn locked_order(order_id: i64) -> laravel::Result<Order> {
     Order::query()
         .filter(Order::id.eq(order_id))
         .lock_for_update()
@@ -418,7 +418,7 @@ async fn free_table(establishment: &Establishment, table_id: i64) -> laravel::Re
     Ok(table)
 }
 
-async fn release_table(order: &Order) -> laravel::Result<()> {
+pub(crate) async fn release_table(order: &Order) -> laravel::Result<()> {
     if let Some(table_id) = order.table_id {
         let mut table = Table::find_or_fail(table_id).await?;
         update!(table {

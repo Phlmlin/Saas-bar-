@@ -1,0 +1,20 @@
+import type { Tone } from '@/components/ui/Badge';
+
+export interface JournalEntry {
+    id: number;
+    establishment: string | null;
+    user: string | null;
+    approved_by: string | null;
+    action: string;
+    amount_xaf: number | null;
+    reason: string | null;
+    created_at: string;
+}
+
+export const auditActions: Record<string, { label: string; tone: Tone }> = {
+    'order_item.cancelled': { label: 'Article annulé', tone: 'warning' },
+    'order.discounted': { label: 'Remise', tone: 'primary' },
+    'order.cancelled': { label: 'Ticket supprimé', tone: 'danger' },
+    'shift.discrepancy': { label: 'Écart de caisse', tone: 'danger' },
+    'pin.refused': { label: 'Code PIN refusé', tone: 'danger' },
+};

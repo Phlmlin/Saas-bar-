@@ -67,3 +67,10 @@ export const orderStatuses: Record<OrderStatus, { label: string; tone: Tone }> =
     paid: { label: 'Encaissée', tone: 'neutral' },
     cancelled: { label: 'Annulée', tone: 'danger' },
 };
+
+/** Someone who may approve a correction with their PIN at this till. */
+export interface Approver {
+    id: number;
+    name: string;
+    role: 'owner' | 'manager';
+}

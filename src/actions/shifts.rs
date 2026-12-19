@@ -4,6 +4,9 @@
 use laravel::model::{create, update};
 use laravel::time::Timestamp;
 use laravel::validation::invalid;
+use serde_json::json;
+
+use crate::actions::audit::{self, Entry};
 
 use crate::models::{Establishment, Payment, PaymentMethod, Shift, ShiftStatus, User};
 
@@ -59,7 +62,9 @@ pub async fn open(user: &User, establishment: &Establishment, opening_float_xaf:
 }
 
 /// Records the blind count, then the expected amounts and the gap between them.
-pub async fn close(shift: &mut Shift, count: Count) -> laravel::Result<()> {
+/// Records the count and the gap with what the till expected. A gap goes to the anti-theft
+/// journal, where the owner sees it.
+pub async fn close(user: &User, shift: &mut Shift, count: Count) -> laravel::Result<()> {
     let current = Shift::query()
         .filter(Shift::id.eq(shift.id))
         .lock_for_update()
@@ -87,10 +92,31 @@ pub async fn close(shift: &mut Shift, count: Count) -> laravel::Result<()> {
         expected_mobile_money_xaf: Some(expected.mobile_money_xaf),
         expected_card_xaf: Some(expected.card_xaf),
         discrepancy_xaf: Some(discrepancy),
-        closing_note: note,
+        closing_note: note.clone(),
         closed_at: Some(Timestamp::now()),
     })
-    .await
+    .await?;
+
+    if discrepancy != 0 {
+        audit::record(
+            user,
+            Entry {
+                organization_id: shift.organization_id,
+                establishment_id: Some(shift.establishment_id),
+                approved_by: None,
+                action: "shift.discrepancy",
+                entity_type: "shift",
+                entity_id: shift.id,
+                amount_xaf: Some(discrepancy),
+                before: Some(json!({ "expected_total_xaf": expected.total() })),
+                after: Some(json!({ "declared_total_xaf": declared_total })),
+                reason: note,
+            },
+        )
+        .await?;
+    }
+
+    Ok(())
 }
 
 struct Expected {

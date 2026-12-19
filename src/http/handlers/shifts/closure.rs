@@ -61,8 +61,13 @@ pub async fn create(user: Authenticated<User>, shift: Shift) -> laravel::Result<
     Ok(inertia::render("Shifts/Close", props! { "shift" => till }).into_response())
 }
 
-pub async fn store(mut shift: Shift, Valid(input): Valid<CloseShift>) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    mut shift: Shift,
+    Valid(input): Valid<CloseShift>,
+) -> laravel::Result<Redirect> {
     till::close(
+        &user,
         &mut shift,
         Count {
             cash_xaf: input.declared_cash_xaf,

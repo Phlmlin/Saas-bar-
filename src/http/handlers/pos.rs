@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::actions::shifts;
+use crate::actions::{pin, shifts};
 use crate::events::ServiceUpdated;
 use crate::models::{
     Category, Establishment, Order, OrderItem, OrderStatus, PrepStatus, Product, Table, User, serves_guests,
@@ -133,6 +133,7 @@ pub async fn show(
             "till_open" => inertia::lazy(async move || till_open(id).await)
                 .live(service),
             "new_order_key" => laravel::str::uuid(),
+            "approvers" => inertia::lazy(async || pin::approvers().await),
         },
     ))
 }
