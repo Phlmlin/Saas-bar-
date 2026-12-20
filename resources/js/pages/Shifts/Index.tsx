@@ -22,39 +22,47 @@ interface Props {
 export default function ShiftsIndex({ establishment, closings }: Props) {
     return (
         <>
-            <Head title="Clôtures de caisse" />
+            <Head title="Fermetures de caisse" />
             <PageHeader
-                title="Clôtures de caisse"
-                description={`Sessions de caisse de ${establishment.name}, de la plus récente à la plus ancienne.`}
+                title="Fermetures de caisse"
+                description={`Services et fermetures de caisse de ${establishment.name}, du plus récent au plus ancien.`}
             />
             {closings.length === 0 ? (
                 <Card>
-                    <EmptyState icon={Banknote} title="Aucune session de caisse">
-                        Les caisses ouvertes et clôturées depuis l'écran terrain apparaîtront ici.
+                    <EmptyState icon={Banknote} title="Aucun service enregistré">
+                        Les caisses ouvertes et fermées depuis l'espace bar & salle apparaîtront ici.
                     </EmptyState>
                 </Card>
             ) : (
                 <Table>
                     <thead>
                         <tr>
-                            <Th>Ouverture</Th>
-                            <Th>Caissier</Th>
-                            <Th className="text-right">Fond de caisse</Th>
-                            <Th className="text-right">Compté</Th>
-                            <Th className="text-right">Attendu</Th>
-                            <Th className="text-right">Écart</Th>
-                            <Th>Clôture</Th>
+                            <Th className="px-2.5 lg:px-3">Ouverture</Th>
+                            <Th className="px-2.5 lg:px-3">Caissier</Th>
+                            <Th className="px-2.5 text-right whitespace-nowrap lg:px-3">Départ</Th>
+                            <Th className="px-2.5 text-right whitespace-nowrap lg:px-3">Compté</Th>
+                            <Th className="px-2.5 text-right whitespace-nowrap lg:px-3">Attendu</Th>
+                            <Th className="px-2.5 text-right whitespace-nowrap lg:px-3">Manquant / surplus</Th>
+                            <Th className="px-2.5 lg:px-3">Clôture</Th>
                         </tr>
                     </thead>
                     <tbody>
                         {closings.map((closing) => (
                             <Tr key={closing.id}>
-                                <Td className="whitespace-nowrap tabular-nums">{formatDateTime(closing.opened_at)}</Td>
-                                <Td>{closing.opened_by ?? '—'}</Td>
-                                <Td className="text-right tabular-nums">{formatXaf(closing.opening_float_xaf)}</Td>
-                                <Td className="text-right tabular-nums">{amount(closing.declared_total_xaf)}</Td>
-                                <Td className="text-right tabular-nums">{amount(closing.expected_total_xaf)}</Td>
-                                <Td className="text-right tabular-nums">
+                                <Td className="px-2.5 whitespace-nowrap tabular-nums lg:px-3">
+                                    {formatDateTime(closing.opened_at)}
+                                </Td>
+                                <Td className="px-2.5 lg:px-3">{closing.opened_by ?? '—'}</Td>
+                                <Td className="px-2.5 text-right whitespace-nowrap tabular-nums lg:px-3">
+                                    {formatXaf(closing.opening_float_xaf)}
+                                </Td>
+                                <Td className="px-2.5 text-right whitespace-nowrap tabular-nums lg:px-3">
+                                    {amount(closing.declared_total_xaf)}
+                                </Td>
+                                <Td className="px-2.5 text-right whitespace-nowrap tabular-nums lg:px-3">
+                                    {amount(closing.expected_total_xaf)}
+                                </Td>
+                                <Td className="px-2.5 text-right whitespace-nowrap tabular-nums lg:px-3">
                                     {closing.discrepancy_xaf === null ? (
                                         '—'
                                     ) : (
@@ -69,7 +77,7 @@ export default function ShiftsIndex({ establishment, closings }: Props) {
                                         </Link>
                                     )}
                                 </Td>
-                                <Td className="whitespace-nowrap tabular-nums">
+                                <Td className="px-2.5 whitespace-nowrap tabular-nums lg:px-3">
                                     {closing.closed_at ? (
                                         formatDateTime(closing.closed_at)
                                     ) : (

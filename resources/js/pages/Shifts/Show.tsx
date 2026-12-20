@@ -52,7 +52,7 @@ export default function ShiftShow({ shift, establishment_id, reviews }: Props) {
                 <h1 className="text-xl font-semibold">Récapitulatif de clôture</h1>
                 <p className="text-sm text-ink-muted">
                     Caisse {shift.opened_by && `de ${shift.opened_by}, `}ouverte le {formatDateTime(shift.opened_at)},
-                    clôturée le {formatDateTime(shift.closed_at)}. Fond de caisse :{' '}
+                    clôturée le {formatDateTime(shift.closed_at)}. Monnaie de départ :{' '}
                     <span className="tabular-nums">{formatXaf(shift.opening_float_xaf)}</span>.
                 </p>
             </div>

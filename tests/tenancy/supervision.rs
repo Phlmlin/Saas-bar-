@@ -72,12 +72,20 @@ async fn the_dashboard_adds_up_the_day_for_the_owner_only(app: Application) -> l
         .await
         .assert_inertia()
         .equals("indicators.revenue_today_xaf", 5_000)
-        .equals("indicators.open_orders", 0);
+        .equals("indicators.open_orders", 0)
+        .has_count("overview.daily_sales", 7)
+        .equals("overview.payment_today.airtel_money_xaf", 5_000)
+        .equals("overview.payment_7d.airtel_money_xaf", 5_000)
+        .equals("overview.open_shifts", 1)
+        .equals("overview.total_sites", 1)
+        .has_count("overview.top_products", 2);
     app.get("/dashboard")
         .acting_as(&other.owner)
         .await
         .assert_inertia()
-        .equals("indicators.revenue_today_xaf", 0);
+        .equals("indicators.revenue_today_xaf", 0)
+        .equals("overview.payment_7d.airtel_money_xaf", 0)
+        .has_count("overview.top_products", 0);
     app.get("/dashboard").acting_as(&b.cashier).await.assert_forbidden();
 
     Ok(())

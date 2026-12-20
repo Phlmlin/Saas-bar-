@@ -1,5 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/dm-sans';
 
 @source '../js';
 
@@ -8,80 +9,94 @@
 @source not '../../target';
 
 /*
- * Design tokens. Components use only the semantic names below (bg-canvas, text-ink,
- * border-line, bg-primary...), never raw palette colors, so that one component renders
- * correctly in both modes:
- * - pilotage: light back-office for the owner, the manager and the platform admin;
- * - terrain: dark, high-contrast screens for the till, the bar and the kitchen.
- * Values come from docs/cadrage/design-system.md.
+ * Design tokens — Hospitality / Bar identity (Green, Gabon / FCFA).
+ * Components use only semantic names (bg-canvas, text-ink, bg-primary, bg-accent...),
+ * never raw palette colors, so every component renders coherently in both modes:
+ * - pilotage: warm ivory light back-office (« espace patron »);
+ * - terrain: deep warm pine-slate dark screens (« espace bar & salle »).
  */
 :root,
 [data-theme='pilotage'] {
     color-scheme: light;
 
-    --canvas: #f8fafc;
+    --canvas: #f6f3ec;
     --surface: #ffffff;
-    --surface-muted: #f1f5f9;
-    --line: #e2e8f0;
-    --line-strong: #cbd5e1;
-    --ink: #0f172a;
-    --ink-muted: #475569;
-    --ink-subtle: #64748b;
+    --surface-muted: #efeae0;
+    --line: #e5dfd2;
+    --line-strong: #d0c7b4;
+    --ink: #1c1917;
+    --ink-muted: #57534e;
+    --ink-subtle: #78716c;
 
-    --primary: #4f46e5;
-    --primary-hover: #4338ca;
+    --primary: #0f5132;
+    --primary-hover: #0a3c25;
     --primary-ink: #ffffff;
-    --primary-soft: #eef2ff;
-    --focus: #6366f1;
+    --primary-soft: #e6f2ec;
+    --focus: #157347;
 
-    --success: #059669;
+    --accent: #d97706;
+    --accent-soft: #fef3c7;
+    --accent-ink: #92400e;
+
+    --success: #15803d;
     --success-soft: #ecfdf5;
-    --success-ink: #047857;
-    --warning: #f59e0b;
-    --warning-soft: #fffbeb;
-    --warning-ink: #b45309;
-    --danger: #e11d48;
-    --danger-soft: #fff1f2;
-    --danger-ink: #be123c;
-    --neutral: #64748b;
-    --neutral-soft: #f1f5f9;
-    --neutral-ink: #475569;
+    --success-ink: #14532d;
+    --warning: #d97706;
+    --warning-soft: #fef3c7;
+    --warning-ink: #92400e;
+    --danger: #b91c1c;
+    --danger-soft: #fee2e2;
+    --danger-ink: #991b1b;
+    --neutral: #78716c;
+    --neutral-soft: #efeae0;
+    --neutral-ink: #57534e;
+
+    --shadow-card: 0 1px 2px rgb(28 25 23 / 0.04), 0 6px 18px -8px rgb(28 25 23 / 0.08);
+    --shadow-card-hover: 0 10px 28px -12px rgb(15 81 50 / 0.16), 0 2px 6px rgb(28 25 23 / 0.05);
 }
 
 [data-theme='terrain'] {
     color-scheme: dark;
 
-    --canvas: #0b0f17;
-    --surface: #141b29;
-    --surface-muted: #1b2436;
-    --line: #232d42;
-    --line-strong: #33405c;
-    --ink: #f8fafc;
-    --ink-muted: #cbd5e1;
-    --ink-subtle: #94a3b8;
+    --canvas: #0f1411;
+    --surface: #17201b;
+    --surface-muted: #1f2b24;
+    --line: #2a3a31;
+    --line-strong: #3b5044;
+    --ink: #f8f6f0;
+    --ink-muted: #d6d1c4;
+    --ink-subtle: #a19a8b;
 
-    --primary: #6366f1;
-    --primary-hover: #818cf8;
+    --primary: #1a7a4c;
+    --primary-hover: #21945c;
     --primary-ink: #ffffff;
-    --primary-soft: #1e2246;
-    --focus: #818cf8;
+    --primary-soft: #132e21;
+    --focus: #34d399;
 
-    --success: #10b981;
-    --success-soft: #0b2a22;
-    --success-ink: #6ee7b7;
+    --accent: #f59e0b;
+    --accent-soft: #31230c;
+    --accent-ink: #fcd34d;
+
+    --success: #22c55e;
+    --success-soft: #0f291c;
+    --success-ink: #86efac;
     --warning: #f59e0b;
-    --warning-soft: #2e2410;
+    --warning-soft: #31230c;
     --warning-ink: #fcd34d;
-    --danger: #f43f5e;
-    --danger-soft: #34121c;
-    --danger-ink: #fda4af;
-    --neutral: #94a3b8;
-    --neutral-soft: #1b2436;
-    --neutral-ink: #cbd5e1;
+    --danger: #dc2626;
+    --danger-soft: #351515;
+    --danger-ink: #fca5a5;
+    --neutral: #a19a8b;
+    --neutral-soft: #1f2b24;
+    --neutral-ink: #d6d1c4;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.28);
+    --shadow-card-hover: 0 8px 24px -10px rgb(0 0 0 / 0.45);
 }
 
 @theme inline {
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
     --color-canvas: var(--canvas);
     --color-surface: var(--surface);
@@ -98,6 +113,10 @@
     --color-primary-soft: var(--primary-soft);
     --color-focus: var(--focus);
 
+    --color-accent: var(--accent);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-ink: var(--accent-ink);
+
     --color-success: var(--success);
     --color-success-soft: var(--success-soft);
     --color-success-ink: var(--success-ink);
@@ -111,8 +130,8 @@
     --color-neutral-soft: var(--neutral-soft);
     --color-neutral-ink: var(--neutral-ink);
 
-    --radius-control: 0.375rem;
-    --radius-card: 0.5rem;
+    --radius-control: 0.5rem;
+    --radius-card: 0.875rem;
 
     /* Touch targets of the floor screens (48 to 56 px). */
     --spacing-touch: 3rem;
@@ -125,7 +144,98 @@
         font-feature-settings: 'cv11', 'ss01';
     }
 
+    h1,
+    h2,
+    h3 {
+        font-family: var(--font-display);
+    }
+
     :focus-visible {
         @apply outline-2 outline-offset-2 outline-focus;
+    }
+}
+
+/* Short, smooth motion (150–250 ms) that honors prefers-reduced-motion. */
+@keyframes green-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes green-tab-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes green-live-pulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(1.25);
+    }
+}
+
+.animate-panel-in {
+    animation: green-tab-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-live-dot {
+    animation: green-live-pulse 2.2s ease-in-out infinite;
+}
+
+.reveal-item {
+    opacity: 0;
+    transform: translateY(12px);
+    transition:
+        opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-item[data-visible='true'] {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.card-lift {
+    transition:
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms ease;
+}
+
+.card-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-panel-in,
+    .animate-live-dot {
+        animation: none;
+    }
+
+    .reveal-item {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    .card-lift:hover {
+        transform: none;
     }
 }

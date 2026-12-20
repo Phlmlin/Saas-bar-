@@ -1,11 +1,14 @@
 use std::collections::HashMap;
 
+use laravel::db;
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel::time::civil::Date;
 use serde::Serialize;
 
 use crate::actions::alerts::ALERTS;
+use crate::actions::reports::{self, TIMEZONE, TopProduct};
 use crate::events::SupervisionUpdated;
 use crate::http::handlers::current_establishment;
 use crate::models::{
@@ -37,8 +40,40 @@ struct Alert {
     created_at: Timestamp,
 }
 
-/// The owner's supervision: today's figures and the latest alerts, for one site or all of them,
-/// refreshed live as the tills record sales, closings and alerts.
+#[derive(Serialize)]
+struct DailyPoint {
+    day: String,
+    label: String,
+    sales_xaf: i64,
+    received_xaf: i64,
+    tickets: i64,
+}
+
+#[derive(Serialize, Default)]
+struct PaymentBreakdown {
+    cash_xaf: i64,
+    airtel_money_xaf: i64,
+    moov_money_xaf: i64,
+    card_xaf: i64,
+    tab_xaf: i64,
+    repayments_xaf: i64,
+}
+
+#[derive(Serialize)]
+struct Overview {
+    daily_sales: Vec<DailyPoint>,
+    payment_today: PaymentBreakdown,
+    payment_7d: PaymentBreakdown,
+    top_products: Vec<TopProduct>,
+    low_stock_count: u64,
+    credit_balance_xaf: i64,
+    open_shifts: u64,
+    total_sites: u64,
+    previous_day_revenue_xaf: i64,
+}
+
+/// The owner's supervision: today's figures, 7-day real trends and the latest alerts, for one site
+/// or all of them, refreshed live as the tills record sales, closings and alerts.
 pub async fn show(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<Page> {
     laravel::abort_unless(matches!(user.role, Role::Owner | Role::Manager), 403)?;
     let Some(organization_id) = user.organization_id else {
@@ -59,17 +94,23 @@ pub async fn show(Authenticated(user): Authenticated<User>, session: Session) ->
     let supervision = inertia::on(&SupervisionUpdated { organization_id })?;
 
     let indicator_ids = ids.clone();
+    let overview_ids = ids.clone();
     Ok(inertia::render(
         "Dashboard",
         props! {
             "indicators" => inertia::lazy(async move || indicators_of(indicator_ids).await).live(supervision.clone()),
-            "alerts" => inertia::lazy(async move || alerts_of(ids, names).await).live(supervision),
+            "alerts" => inertia::lazy(async move || alerts_of(ids, names).await).live(supervision.clone()),
+            "overview" => inertia::lazy(async move || overview_of(overview_ids).await).live(supervision),
         },
     ))
 }
 
 fn midnight() -> laravel::Result<Timestamp> {
-    Ok(laravel::now().in_tz("Africa/Libreville")?.start_of_day()?.timestamp())
+    Ok(laravel::now().in_tz(TIMEZONE)?.start_of_day()?.timestamp())
+}
+
+fn day_start(day: Date) -> laravel::Result<Timestamp> {
+    Ok(day.in_tz(TIMEZONE)?.start_of_day()?.timestamp())
 }
 
 async fn indicators_of(sites: Vec<i64>) -> laravel::Result<Indicators> {
@@ -123,6 +164,140 @@ async fn indicators_of(sites: Vec<i64>) -> laravel::Result<Indicators> {
         open_orders,
         alerts_today,
     })
+}
+
+async fn overview_of(sites: Vec<i64>) -> laravel::Result<Overview> {
+    let total_sites = sites.len() as u64;
+    if sites.is_empty() {
+        return Ok(Overview {
+            daily_sales: Vec::new(),
+            payment_today: PaymentBreakdown::default(),
+            payment_7d: PaymentBreakdown::default(),
+            top_products: Vec::new(),
+            low_stock_count: 0,
+            credit_balance_xaf: 0,
+            open_shifts: 0,
+            total_sites,
+            previous_day_revenue_xaf: 0,
+        });
+    }
+
+    let today = reports::today()?;
+    let from = today.checked_sub(6.days())?;
+    let report = reports::report(&sites, from, today).await?;
+    let by_day = report.by_day();
+
+    let mut daily_sales = Vec::with_capacity(7);
+    let mut cursor = from;
+    for _ in 0..7 {
+        let key = cursor.to_string();
+        let figures = by_day.get(&key).cloned().unwrap_or_default();
+        daily_sales.push(DailyPoint {
+            label: cursor.format("%d/%m"),
+            day: key,
+            sales_xaf: figures.sales_xaf(),
+            received_xaf: figures.received_xaf(),
+            tickets: figures.tickets,
+        });
+        cursor = cursor.tomorrow()?;
+    }
+
+    let previous_day_revenue_xaf = if daily_sales.len() >= 2 {
+        daily_sales[daily_sales.len() - 2].received_xaf
+    } else {
+        0
+    };
+
+    let end = day_start(today.tomorrow()?)?;
+    let payment_today = breakdown_between(&sites, day_start(today)?, end).await?;
+    let payment_7d = breakdown_between(&sites, day_start(from)?, end).await?;
+    let top_products = reports::top_products(&sites, from, today, 5).await?;
+
+    let low_stock_count = db::query!(
+        "SELECT COUNT(*)::bigint AS count
+         FROM products
+         WHERE establishment_id IN ({...sites})
+           AND is_active = true
+           AND alert_threshold > 0
+           AND stock_quantity <= alert_threshold"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0)
+    .max(0) as u64;
+
+    let credit_balance_xaf = db::query!(
+        "SELECT COALESCE(SUM(current_balance_xaf), 0)::bigint AS total
+         FROM customer_tabs
+         WHERE establishment_id IN ({...sites}) AND is_active = true"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+
+    let open_shifts = Shift::query()
+        .filter(Shift::establishment_id.is_in(sites))
+        .filter(Shift::status.eq(ShiftStatus::Open))
+        .count()
+        .await?;
+
+    Ok(Overview {
+        daily_sales,
+        payment_today,
+        payment_7d,
+        top_products,
+        low_stock_count,
+        credit_balance_xaf,
+        open_shifts,
+        total_sites,
+        previous_day_revenue_xaf,
+    })
+}
+
+#[derive(db::FromRow)]
+struct MethodSum {
+    method: String,
+    amount: i64,
+}
+
+async fn breakdown_between(sites: &[i64], start: Timestamp, end: Timestamp) -> laravel::Result<PaymentBreakdown> {
+    let rows: Vec<MethodSum> = db::query!(
+        "SELECT method::text AS method, SUM(amount_xaf)::bigint AS amount
+         FROM payments
+         WHERE establishment_id IN ({...sites}) AND created_at >= {start} AND created_at < {end}
+         GROUP BY method"
+    )
+    .select_as()
+    .await?;
+
+    let repayments_xaf = db::query!(
+        "SELECT COALESCE(SUM(amount_xaf), 0)::bigint AS total
+         FROM tab_transactions
+         WHERE type = 'repayment'
+           AND establishment_id IN ({...sites})
+           AND created_at >= {start}
+           AND created_at < {end}"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or(0);
+
+    let mut breakdown = PaymentBreakdown {
+        repayments_xaf,
+        ..PaymentBreakdown::default()
+    };
+    for row in rows {
+        match row.method.as_str() {
+            "cash" => breakdown.cash_xaf = row.amount,
+            "airtel_money" => breakdown.airtel_money_xaf = row.amount,
+            "moov_money" => breakdown.moov_money_xaf = row.amount,
+            "card" => breakdown.card_xaf = row.amount,
+            "tab" => breakdown.tab_xaf = row.amount,
+            _ => {}
+        }
+    }
+
+    Ok(breakdown)
 }
 
 const RECENT_ALERTS: u64 = 10;

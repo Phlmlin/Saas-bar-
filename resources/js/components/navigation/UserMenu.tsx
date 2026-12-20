@@ -37,7 +37,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
                 href="/session"
                 method="delete"
                 as="button"
-                className="flex size-9 items-center justify-center rounded-control text-ink-subtle hover:bg-surface-muted hover:text-ink"
+                type="button"
+                className="flex size-9 shrink-0 items-center justify-center rounded-control text-ink-subtle hover:bg-surface-muted hover:text-ink"
                 title="Se déconnecter"
             >
                 <Icon icon={LogOut} />

@@ -58,8 +58,8 @@ export default function StockIndex({ establishment, products, movements }: Props
             {flagged > 0 && (
                 <Banner tone="warning">
                     {flagged === 1
-                        ? '1 produit en vente est en rupture ou sous son seuil d’alerte.'
-                        : `${flagged} produits en vente sont en rupture ou sous leur seuil d’alerte.`}
+                        ? '1 produit en vente est en rupture ou à recommander.'
+                        : `${flagged} produits en vente sont en rupture ou à recommander.`}
                 </Banner>
             )}
             {products.length === 0 ? (
@@ -94,7 +94,7 @@ function Levels({ products }: { products: Product[] }) {
                 <tr>
                     <Th>Produit</Th>
                     <Th className="text-right">En stock</Th>
-                    <Th className="text-right">Seuil d'alerte</Th>
+                    <Th className="text-right">À recommander</Th>
                     <Th>État</Th>
                 </tr>
             </thead>

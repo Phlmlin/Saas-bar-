@@ -49,10 +49,12 @@ pub struct OrganizationPolicy;
 #[policy]
 impl OrganizationPolicy {
     pub fn view(user: &User, organization: &Organization) -> Access {
-        if user.organization_id == Some(organization.id) {
+        if user.organization_id != Some(organization.id) {
+            Access::deny_as_not_found()
+        } else if user.is_owner() {
             Access::allow()
         } else {
-            Access::deny_as_not_found()
+            Access::deny("Seul le propriétaire peut consulter l'organisation.")
         }
     }
 
@@ -75,7 +77,7 @@ impl OrganizationFactory {
         create!(Organization {
             name: fake.company(),
             owner_name: fake.name(),
-            phone: fake.phone_number(),
+            phone: gabon_phone(fake),
             email: fake.unique().email(),
             status: OrganizationStatus::Active,
         })
@@ -88,4 +90,14 @@ impl OrganizationFactory {
     pub fn max_establishments(self, max: i32) -> Self {
         self.state(move |organization, _| organization.max_establishments(max))
     }
+}
+
+pub(crate) fn gabon_phone(fake: &mut Faker) -> String {
+    let prefix = if fake.number(0..=1) == 0 { "77" } else { "66" };
+    format!(
+        "+241 {prefix} {:02} {:02} {:02}",
+        fake.number(10..=99),
+        fake.number(10..=99),
+        fake.number(10..=99)
+    )
 }

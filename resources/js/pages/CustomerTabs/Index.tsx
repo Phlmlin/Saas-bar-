@@ -27,16 +27,17 @@ export default function CustomerTabsIndex({ establishment, tabs, can_create, out
 
     return (
         <TabsFrame>
-            <Head title="Ardoises" />
+            <Head title="Crédits clients" />
             <PageHeader
-                title="Ardoises"
-                description={`Crédits des clients réguliers de ${establishment.name}. Total dû : ${formatXaf(outstanding_xaf)}.`}
+                title="Crédits clients"
+                description={`Carnets de crédit des clients réguliers de ${establishment.name}. Total dû : ${formatXaf(outstanding_xaf)}.`}
             />
             <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
                 {tabs.length === 0 ? (
                     <Card>
-                        <EmptyState icon={NotebookPen} title="Aucune ardoise">
-                            Le gérant ouvre une ardoise pour un client régulier, avec le plafond qu'il lui accorde.
+                        <EmptyState icon={NotebookPen} title="Aucun crédit client">
+                            Le gérant ouvre un carnet de crédit pour un client régulier, avec le plafond qu'il lui
+                            accorde.
                         </EmptyState>
                     </Card>
                 ) : (
@@ -95,7 +96,7 @@ export function TabBadge({ tab }: { tab: CustomerTab }) {
 function NewTab({ establishmentId }: { establishmentId: number }) {
     return (
         <Card className="p-4">
-            <h2 className="mb-3 text-sm font-semibold text-ink">Nouvelle ardoise</h2>
+            <h2 className="mb-3 text-sm font-semibold text-ink">Nouveau crédit client</h2>
             <Form
                 action={`/establishments/${establishmentId}/customer-tabs`}
                 method="post"
@@ -133,7 +134,7 @@ function NewTab({ establishmentId }: { establishmentId: number }) {
                             className="tabular-nums"
                         />
                         <Button type="submit" icon={Plus} disabled={processing}>
-                            Ouvrir l'ardoise
+                            Ouvrir le crédit
                         </Button>
                     </>
                 )}

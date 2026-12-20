@@ -41,11 +41,11 @@ export function AppShell({ children, admin = false }: { children: ReactNode; adm
             {open && (
                 <div className="fixed inset-0 z-30 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
                     <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
-                    <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-surface shadow-xl">
+                    <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-hidden bg-surface shadow-xl">
                         <button
                             type="button"
                             onClick={() => setOpen(false)}
-                            className="absolute top-4 right-3 flex size-9 items-center justify-center rounded-control text-ink-subtle hover:bg-surface-muted"
+                            className="absolute top-4 right-3 z-10 flex size-9 items-center justify-center rounded-control text-ink-subtle hover:bg-surface-muted"
                         >
                             <Icon icon={X} className="size-5" />
                             <span className="sr-only">Fermer le menu</span>

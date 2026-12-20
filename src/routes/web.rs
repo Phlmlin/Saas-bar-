@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::admin::{self, organizations};
+use crate::http::handlers::admin::{self, organizations, plans};
 use crate::http::handlers::{
     audit_logs, catalog, current_establishment, customer_tabs, dashboard, establishments, home, orders, organization,
     pos, preparation, report_export, reports, session, shifts, stock, subscription, tables, terrain, users,
@@ -71,8 +71,11 @@ pub fn routes(route: &mut Router) {
 
         route.prefix("/admin").middleware(ensure_super_admin).group(|route| {
             route.get("/", admin::dashboard::show);
-            resource!(organizations::{index});
+            resource!(organizations::{index, create, store});
+            resource!(organizations::status::{update}).single();
             resource!(organizations::subscriptions::{create, store});
+            resource!(plans::{index, store, update});
+            route.get("/audit-logs", admin::audit_logs::index);
         });
     });
 

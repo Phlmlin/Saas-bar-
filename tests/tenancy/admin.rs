@@ -582,3 +582,247 @@ async fn electronic_payments_need_a_transaction_reference(app: Application) -> l
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_super_admin_creates_an_organization_with_its_owner(app: Application) -> laravel::Result<()> {
+    let admin = super_admin().await?;
+
+    app.get("/admin/organizations/create")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .component("Admin/Organizations/Create");
+
+    app.post("/admin/organizations")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Groupe Libreville",
+            "owner_name": "Claire Ndong",
+            "phone": "+241 77 00 11 22",
+            "email": "contact@libreville.ga",
+            "owner_email": "CLAIRE@libreville.ga",
+            "owner_password": "password123",
+            "max_establishments": 3,
+            "status": "trial",
+        }))
+        .await
+        .assert_redirect_to("/admin/organizations");
+
+    as_owner(async || {
+        let org = Organization::query()
+            .filter(Organization::name.eq("Groupe Libreville"))
+            .first_or_fail()
+            .await?;
+        assert_eq!(org.status, OrganizationStatus::Trial);
+        assert_eq!(org.max_establishments, 3);
+
+        let owner = app::models::User::query()
+            .filter(app::models::User::email.eq("claire@libreville.ga"))
+            .first_or_fail()
+            .await?;
+        assert_eq!(owner.organization_id, Some(org.id));
+        assert_eq!(owner.role, Role::Owner);
+
+        let log = PlatformAuditLog::query()
+            .filter(PlatformAuditLog::action.eq("organization.created"))
+            .first_or_fail()
+            .await?;
+        assert_eq!(log.admin_id, admin.id);
+        assert_eq!(log.organization_id, Some(org.id));
+        assert!(log.payload.get("owner_password").is_none());
+
+        Ok(())
+    })
+    .await?;
+
+    app.post("/admin/organizations")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Doublon",
+            "owner_name": "Autre",
+            "owner_email": "claire@libreville.ga",
+            "owner_password": "password123",
+            "max_establishments": 1,
+            "status": "trial",
+        }))
+        .await
+        .assert_invalid(&["owner_email"]);
+
+    // Form submission with blank optional fields mirrors the Inertia `<Form>` payload.
+    app.post("/admin/organizations")
+        .acting_as(&admin)
+        .form([
+            ("name", "Bar Sans Contact"),
+            ("owner_name", "Jean Mba"),
+            ("phone", ""),
+            ("email", ""),
+            ("owner_email", "jean@sanscontact.ga"),
+            ("owner_password", "password123"),
+            ("max_establishments", "1"),
+            ("status", "active"),
+        ])
+        .await
+        .assert_redirect_to("/admin/organizations");
+
+    // Newly created owner can actually sign in.
+    app.post("/login")
+        .form([("email", "claire@libreville.ga"), ("password", "password123")])
+        .await
+        .assert_redirect_to("/");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_super_admin_manages_plans_and_tenants_cannot(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let admin = super_admin().await?;
+
+    app.get("/admin/plans").acting_as(&a.owner).await.assert_forbidden();
+    app.post("/admin/plans")
+        .acting_as(&a.owner)
+        .json(json!({
+            "name": "Pirate",
+            "slug": "pirate",
+            "price_monthly_xaf": 1,
+            "price_yearly_xaf": 1,
+            "max_establishments": 99,
+            "is_active": true,
+        }))
+        .await
+        .assert_forbidden();
+
+    app.post("/admin/plans")
+        .acting_as(&admin)
+        .json(json!({
+            "name": "Solo",
+            "slug": "solo",
+            "price_monthly_xaf": 15000,
+            "price_yearly_xaf": 150000,
+            "max_establishments": 1,
+            "is_active": true,
+        }))
+        .await
+        .assert_redirect_to("/admin/plans");
+
+    let created = as_owner(async || Plan::query().filter(Plan::slug.eq("solo")).first_or_fail().await).await?;
+
+    app.get("/admin/plans")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .component("Admin/Plans/Index")
+        .has_count("plans", 1);
+
+    // Toggle plan status via form payload `"0"` / `"1"`, matching `Admin/Plans/Index.tsx`.
+    app.patch(format!("/admin/plans/{}", created.id))
+        .acting_as(&admin)
+        .form([
+            ("name", "Solo Plus"),
+            ("slug", "solo"),
+            ("price_monthly_xaf", "20000"),
+            ("price_yearly_xaf", "200000"),
+            ("max_establishments", "2"),
+            ("is_active", "0"),
+        ])
+        .await
+        .assert_redirect_to("/admin/plans");
+
+    as_owner(async || {
+        let updated = Plan::find_or_fail(created.id).await?;
+        assert_eq!(updated.name, "Solo Plus");
+        assert_eq!(updated.price_monthly_xaf, 20000);
+        assert_eq!(updated.max_establishments, 2);
+        assert!(!updated.is_active);
+        assert_eq!(
+            PlatformAuditLog::query()
+                .filter(PlatformAuditLog::action.eq("plan.created"))
+                .count()
+                .await?,
+            1
+        );
+        assert_eq!(
+            PlatformAuditLog::query()
+                .filter(PlatformAuditLog::action.eq("plan.updated"))
+                .count()
+                .await?,
+            1
+        );
+        Ok(())
+    })
+    .await
+}
+
+#[laravel::test]
+async fn the_super_admin_changes_organization_status_and_blocks_apply(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let admin = super_admin().await?;
+    let cashier = staff(&a.establishment, Role::Cashier).await?;
+
+    app.patch(format!("/admin/organizations/{}/status", a.organization.id))
+        .acting_as(&a.owner)
+        .json(json!({ "status": "active" }))
+        .await
+        .assert_forbidden();
+
+    app.patch(format!("/admin/organizations/{}/status", a.organization.id))
+        .acting_as(&admin)
+        .json(json!({ "status": "grace_period", "reason": "Relance envoyée" }))
+        .await
+        .assert_redirect_to("/admin/organizations");
+    app.patch(format!("/establishments/{}", a.establishment.id))
+        .acting_as(&a.owner)
+        .json(json!({ "name": "Toujours modifiable", "is_active": true }))
+        .await
+        .assert_redirect();
+
+    app.patch(format!("/admin/organizations/{}/status", a.organization.id))
+        .acting_as(&admin)
+        .json(json!({ "status": "read_only", "reason": "Fin de grâce" }))
+        .await
+        .assert_redirect_to("/admin/organizations");
+    app.patch(format!("/establishments/{}", a.establishment.id))
+        .acting_as(&a.owner)
+        .json(json!({ "name": "Refusé", "is_active": true }))
+        .await
+        .assert_forbidden();
+
+    app.patch(format!("/admin/organizations/{}/status", a.organization.id))
+        .acting_as(&admin)
+        .json(json!({ "status": "suspended", "reason": "Impayé" }))
+        .await
+        .assert_redirect_to("/admin/organizations");
+    app.get("/terrain")
+        .acting_as(&cashier)
+        .await
+        .assert_redirect_to("/subscription");
+
+    app.get("/admin/audit-logs")
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .component("Admin/AuditLogs/Index")
+        .has_count("entries", 3);
+
+    app.get("/admin/audit-logs")
+        .acting_as(&a.owner)
+        .await
+        .assert_forbidden();
+
+    app.put("/admin/audit-logs")
+        .acting_as(&admin)
+        .json(json!({}))
+        .await
+        .assert_status(405);
+    app.patch("/admin/audit-logs")
+        .acting_as(&admin)
+        .json(json!({}))
+        .await
+        .assert_status(405);
+    app.delete("/admin/audit-logs")
+        .acting_as(&admin)
+        .await
+        .assert_status(405);
+
+    Ok(())
+}

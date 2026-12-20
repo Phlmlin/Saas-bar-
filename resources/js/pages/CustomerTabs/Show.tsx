@@ -34,9 +34,9 @@ export default function CustomerTabShow({ tab, history, can_update, can_repay }:
 
     return (
         <TabsFrame>
-            <Head title={`Ardoise de ${tab.customer_name}`} />
+            <Head title={`Crédit · ${tab.customer_name}`} />
             <PageHeader
-                title={`Ardoise de ${tab.customer_name}`}
+                title={`Carnet de crédit · ${tab.customer_name}`}
                 description={tab.phone ?? undefined}
                 actions={
                     <ButtonLink
@@ -44,7 +44,7 @@ export default function CustomerTabShow({ tab, history, can_update, can_repay }:
                         variant="secondary"
                         icon={ArrowLeft}
                     >
-                        Toutes les ardoises
+                        Tous les crédits clients
                     </ButtonLink>
                 }
             />
@@ -67,7 +67,7 @@ export default function CustomerTabShow({ tab, history, can_update, can_repay }:
                         {history.length === 0 ? (
                             <Card>
                                 <EmptyState icon={HandCoins} title="Aucun mouvement">
-                                    Les commandes mises sur l'ardoise et les remboursements s'affichent ici.
+                                    Les commandes mises à crédit et les remboursements s'affichent ici.
                                 </EmptyState>
                             </Card>
                         ) : (

@@ -31,6 +31,12 @@ interface Line {
     received_xaf: number;
 }
 
+interface TopProduct {
+    name: string;
+    quantity: number;
+    revenue_xaf: number;
+}
+
 interface Props {
     from: string;
     to: string;
@@ -40,6 +46,7 @@ interface Props {
     days: Line[];
     sites: Line[];
     totals: Line;
+    top_products: TopProduct[];
     max_days: number;
 }
 
@@ -54,7 +61,7 @@ function shift(isoDate: string, days: number): string {
  * The financial report over a period. Every figure comes from the server, summed from the tills'
  * records; the page only lays them out and links the CSV export of the same period.
  */
-export default function ReportsShow({ from, to, today, site, days, sites, totals, max_days }: Props) {
+export default function ReportsShow({ from, to, today, site, days, sites, totals, top_products, max_days }: Props) {
     const [range, setRange] = useState({ from, to });
     const query = new URLSearchParams({ from, to }).toString();
 
@@ -120,22 +127,22 @@ export default function ReportsShow({ from, to, today, site, days, sites, totals
                 <Total
                     label="Ventes"
                     icon={TrendingUp}
-                    hint={`${totals.tickets} ticket${totals.tickets > 1 ? 's' : ''} encaissé${totals.tickets > 1 ? 's' : ''}, ardoises comprises`}
+                    hint={`${totals.tickets} ticket${totals.tickets > 1 ? 's' : ''} encaissé${totals.tickets > 1 ? 's' : ''}, crédits clients compris`}
                 >
                     {formatXaf(totals.sales_xaf)}
                 </Total>
-                <Total label="Encaissé" icon={Wallet} hint="Espèces, mobile money, carte et remboursements d'ardoise">
+                <Total label="Encaissé" icon={Wallet} hint="Espèces, mobile money, carte et remboursements de crédit">
                     {formatXaf(totals.received_xaf)}
                 </Total>
                 <Total
-                    label="Mis sur ardoise"
+                    label="Mis à crédit"
                     icon={NotebookPen}
                     hint={`${formatXaf(totals.repayments_xaf)} remboursés sur la période`}
                 >
                     {formatXaf(totals.tab_xaf)}
                 </Total>
                 <Total
-                    label="Écarts de caisse"
+                    label="Manquants / surplus"
                     icon={Scale}
                     hint={`${totals.closings} clôture${totals.closings > 1 ? 's' : ''}, remises ${formatXaf(totals.discounts_xaf)}`}
                     tone={totals.discrepancy_xaf === 0 ? undefined : 'danger'}
@@ -150,6 +157,38 @@ export default function ReportsShow({ from, to, today, site, days, sites, totals
                     <LinesTable lines={sites} totals={totals} first="Établissement" label={(line) => line.label} />
                 </section>
             )}
+
+            <section className="flex flex-col gap-3">
+                <h2 className="text-base font-semibold text-ink">Top produits</h2>
+                {top_products.length === 0 ? (
+                    <Card>
+                        <EmptyState icon={HandCoins} title="Aucun produit vendu">
+                            Aucun article encaissé sur cette période.
+                        </EmptyState>
+                    </Card>
+                ) : (
+                    <Table>
+                        <thead>
+                            <tr>
+                                <Th>Produit</Th>
+                                <Th className="text-right whitespace-nowrap">Quantité vendue</Th>
+                                <Th className="text-right whitespace-nowrap">Chiffre d'affaires</Th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {top_products.map((product) => (
+                                <Tr key={product.name}>
+                                    <Td className="font-medium">{product.name}</Td>
+                                    <Td className="text-right whitespace-nowrap tabular-nums">{product.quantity}</Td>
+                                    <Td className="text-right whitespace-nowrap tabular-nums">
+                                        {formatXaf(product.revenue_xaf)}
+                                    </Td>
+                                </Tr>
+                            ))}
+                        </tbody>
+                    </Table>
+                )}
+            </section>
 
             <section className="flex flex-col gap-3">
                 <h2 className="text-base font-semibold text-ink">Par jour</h2>
@@ -178,16 +217,16 @@ function LinesTable({
     first: string;
     label: (line: Line) => string;
 }) {
-    const columns: { title: string; value: (line: Line) => ReactNode }[] = [
+    const columns: { title: string; className?: string; value: (line: Line) => ReactNode }[] = [
         { title: 'Tickets', value: (line) => line.tickets },
         { title: 'Espèces', value: (line) => formatXaf(line.cash_xaf) },
         { title: 'Mobile money', value: (line) => formatXaf(line.mobile_money_xaf) },
-        { title: 'Carte', value: (line) => formatXaf(line.card_xaf) },
-        { title: 'Ardoise', value: (line) => formatXaf(line.tab_xaf) },
+        { title: 'Carte', className: 'hidden 2xl:table-cell', value: (line) => formatXaf(line.card_xaf) },
+        { title: 'Crédit client', value: (line) => formatXaf(line.tab_xaf) },
         { title: 'Ventes', value: (line) => formatXaf(line.sales_xaf) },
-        { title: 'Remb. ardoise', value: (line) => formatXaf(line.repayments_xaf) },
+        { title: 'Remb.', value: (line) => formatXaf(line.repayments_xaf) },
         { title: 'Encaissé', value: (line) => formatXaf(line.received_xaf) },
-        { title: 'Remises', value: (line) => formatXaf(line.discounts_xaf) },
+        { title: 'Remises', className: 'hidden 2xl:table-cell', value: (line) => formatXaf(line.discounts_xaf) },
         {
             title: 'Écarts',
             value: (line) => (
@@ -202,9 +241,12 @@ function LinesTable({
         <Table>
             <thead>
                 <tr>
-                    <Th>{first}</Th>
+                    <Th className="px-2.5 lg:px-3">{first}</Th>
                     {columns.map((column) => (
-                        <Th key={column.title} className="text-right whitespace-nowrap">
+                        <Th
+                            key={column.title}
+                            className={cx('px-2.5 text-right whitespace-nowrap lg:px-3', column.className)}
+                        >
                             {column.title}
                         </Th>
                     ))}
@@ -213,18 +255,30 @@ function LinesTable({
             <tbody>
                 {lines.map((line) => (
                     <Tr key={line.label}>
-                        <Td className="whitespace-nowrap">{label(line)}</Td>
+                        <Td className="px-2.5 whitespace-nowrap lg:px-3">{label(line)}</Td>
                         {columns.map((column) => (
-                            <Td key={column.title} className="text-right whitespace-nowrap tabular-nums">
+                            <Td
+                                key={column.title}
+                                className={cx(
+                                    'px-2.5 text-right whitespace-nowrap tabular-nums lg:px-3',
+                                    column.className,
+                                )}
+                            >
                                 {column.value(line)}
                             </Td>
                         ))}
                     </Tr>
                 ))}
                 <Tr>
-                    <Td className="font-semibold">Total</Td>
+                    <Td className="px-2.5 font-semibold lg:px-3">Total</Td>
                     {columns.map((column) => (
-                        <Td key={column.title} className="text-right font-semibold whitespace-nowrap tabular-nums">
+                        <Td
+                            key={column.title}
+                            className={cx(
+                                'px-2.5 text-right font-semibold whitespace-nowrap tabular-nums lg:px-3',
+                                column.className,
+                            )}
+                        >
                             {column.value(totals)}
                         </Td>
                     ))}

@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { AmountField } from '@/components/shifts/AmountField';
+import { Banner } from '@/components/ui/Banner';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { cx } from '@/components/ui/cx';
@@ -63,7 +64,7 @@ export default function TerrainHome({ tables, till }: Props) {
                 <div className="flex flex-wrap items-center gap-4">
                     <Legend />
                     <ButtonLink href="/customer-tabs" variant="secondary" size="touch" icon={NotebookPen}>
-                        Ardoises
+                        Crédits clients
                     </ButtonLink>
                     <ButtonLink href="/pos" size="touch" icon={ShoppingBasket}>
                         Caisse rapide
@@ -97,26 +98,30 @@ export default function TerrainHome({ tables, till }: Props) {
 /** Opens the site's till with its float, or leads to the blind closing of the open one. */
 function TillCard({ till }: { till: Till }) {
     const canWrite = useCanWrite();
+    const errors = (usePage().props.errors ?? {}) as Record<string, string>;
 
     if (till.open) {
         return (
-            <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
-                <div className="flex items-center gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success">
-                        <Icon icon={Banknote} className="size-5" />
-                    </span>
-                    <div>
-                        <p className="text-base font-semibold">Caisse ouverte</p>
-                        <p className="text-sm text-ink-muted">
-                            Depuis le {formatDateTime(till.open.opened_at)}
-                            {till.open.opened_by && ` par ${till.open.opened_by}`}
-                        </p>
+            <div className="flex flex-col gap-3">
+                {errors.opening_float_xaf && <Banner tone="warning">{errors.opening_float_xaf}</Banner>}
+                <Card className="flex flex-wrap items-center justify-between gap-4 p-4">
+                    <div className="flex items-center gap-3">
+                        <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success">
+                            <Icon icon={Banknote} className="size-5" />
+                        </span>
+                        <div>
+                            <p className="text-base font-semibold">Caisse ouverte</p>
+                            <p className="text-sm text-ink-muted">
+                                Depuis le {formatDateTime(till.open.opened_at)}
+                                {till.open.opened_by && ` par ${till.open.opened_by}`}
+                            </p>
+                        </div>
                     </div>
-                </div>
-                <ButtonLink href={`/shifts/${till.open.id}/closure/create`} size="touch" icon={LockKeyhole}>
-                    Clôturer la caisse
-                </ButtonLink>
-            </Card>
+                    <ButtonLink href={`/shifts/${till.open.id}/closure/create`} size="touch" icon={LockKeyhole}>
+                        Clôturer la caisse
+                    </ButtonLink>
+                </Card>
+            </div>
         );
     }
 
@@ -131,7 +136,7 @@ function TillCard({ till }: { till: Till }) {
                     <>
                         <div className="min-w-60 flex-1">
                             <AmountField
-                                label="Fond de caisse"
+                                label="Monnaie de départ"
                                 name="opening_float_xaf"
                                 required
                                 disabled={!canWrite}

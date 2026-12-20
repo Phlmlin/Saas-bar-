@@ -73,7 +73,9 @@ export default function PosShow(props: Props) {
     // The key of the next new bill: the server's, or a fresh one once a bill was queued offline.
     const [orderKey, setOrderKey] = useState(new_order_key);
     const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
-    const userId = usePage().props.auth.user?.id;
+    const authUser = usePage().props.auth.user;
+    const userId = authUser?.id;
+    const canOpenTill = authUser?.role === 'manager' || authUser?.role === 'cashier';
     const online = useOnline();
 
     useEffect(() => setOrderKey(new_order_key), [new_order_key]);
@@ -192,12 +194,16 @@ export default function PosShow(props: Props) {
                     tone="warning"
                     title="La caisse est fermée"
                     action={
-                        <ButtonLink href="/terrain" size="sm" variant="secondary">
-                            Ouvrir la caisse
-                        </ButtonLink>
+                        canOpenTill ? (
+                            <ButtonLink href="/terrain" size="sm" variant="secondary">
+                                Ouvrir la caisse
+                            </ButtonLink>
+                        ) : undefined
                     }
                 >
-                    Ouvrez la caisse depuis l'écran terrain avant de prendre une commande ou d'encaisser.
+                    {canOpenTill
+                        ? "Ouvrez la caisse depuis l'écran terrain avant de prendre une commande ou d'encaisser."
+                        : "Demandez au caissier ou au gérant d'ouvrir la caisse avant de prendre une commande."}
                 </Banner>
             )}
             <div className="grid flex-1 gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]">

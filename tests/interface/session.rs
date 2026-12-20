@@ -108,3 +108,74 @@ async fn logging_out_returns_to_the_login_page_with_a_notice(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_owner_signing_in_after_visiting_admin_lands_on_home(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+
+    // Real round-trip: `Authenticate` stores the full URL (`http://.../admin`).
+    let guest_response = app.get("/admin").await;
+    guest_response.assert_redirect_to("/login");
+
+    app.post("/login")
+        .with_cookies_from(&guest_response)
+        .form([("email", a.owner.email.as_str()), ("password", "password")])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&a.owner);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn valid_full_url_intended_destinations_are_preserved_after_login(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let manager = staff(&a.establishment, Role::Manager).await?;
+
+    let org_redirect = app.get("/organization").await;
+    org_redirect.assert_redirect_to("/login");
+    app.post("/login")
+        .with_cookies_from(&org_redirect)
+        .form([("email", manager.email.as_str()), ("password", "password")])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&manager);
+
+    let dashboard_redirect = app.get("/dashboard").await;
+    dashboard_redirect.assert_redirect_to("/login");
+    let after_login = app
+        .post("/login")
+        .with_cookies_from(&dashboard_redirect)
+        .form([("email", manager.email.as_str()), ("password", "password")])
+        .await;
+    after_login.assert_authenticated_as(&manager);
+    let location = after_login
+        .headers()
+        .get("location")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(location.ends_with("/dashboard"), "unexpected redirect: {location}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn open_redirect_and_invalid_intended_urls_fall_back_to_home(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+
+    for bad in [
+        "https://evil.example/dashboard",
+        "http://localhost.evil.example/dashboard",
+        "//evil.example/dashboard",
+        "http://localhost//evil.example",
+    ] {
+        app.post("/login")
+            .with_session(json!({ "url.intended": bad }))
+            .form([("email", a.owner.email.as_str()), ("password", "password")])
+            .await
+            .assert_redirect_to("/")
+            .assert_authenticated_as(&a.owner);
+    }
+
+    Ok(())
+}

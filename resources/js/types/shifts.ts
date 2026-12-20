@@ -53,7 +53,7 @@ export function discrepancyLabel(amount: number): string {
     if (amount < 0) {
         return 'Manquant';
     }
-    return amount > 0 ? 'Excédent' : 'Caisse juste';
+    return amount > 0 ? 'Surplus' : 'Caisse juste';
 }
 
 /** `+1 500 FCFA` for a surplus, `-2 000 FCFA` for a shortfall. */

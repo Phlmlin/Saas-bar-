@@ -28,7 +28,7 @@ export default function UserCreate({ establishments, roles }: Props) {
             </Link>
             <PageHeader
                 title="Ajouter un employé"
-                description="Le compte se connecte avec son adresse e-mail. Le code PIN se définit ensuite depuis sa fiche."
+                description="Le compte se connecte avec son adresse e-mail. Le code secret du gérant se définit ensuite depuis sa fiche."
             />
             <Card className="p-5">
                 <Form action="/users" method="post" resetOnError={['password']} className="grid gap-4 sm:grid-cols-2">

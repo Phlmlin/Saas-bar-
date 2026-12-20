@@ -159,3 +159,81 @@ async fn reports_are_for_the_owner_and_the_managers(app: Application) -> laravel
 
     Ok(())
 }
+
+#[laravel::test]
+async fn top_products_rank_paid_items_and_skip_cancellations(app: Application) -> laravel::Result<()> {
+    let a = tenant().await?;
+    let other = tenant().await?;
+    let b = bar(a.establishment.clone()).await?;
+    let mut manager = staff(&b.establishment, Role::Manager).await?;
+    let pin_hash = hash::make(PIN).await?;
+    as_owner(async || {
+        update!(manager {
+            pin_hash: Some(pin_hash)
+        })
+        .await
+    })
+    .await?;
+
+    // First order: 2 × Régab (3 000) paid, 1 × Brochette cancelled.
+    let order = first_round(&app, &b).await?;
+    let items = as_owner(async || {
+        app::models::OrderItem::query()
+            .filter(app::models::OrderItem::order_id.eq(order.id))
+            .order_by(app::models::OrderItem::id.asc())
+            .get()
+            .await
+    })
+    .await?;
+    app.post(format!("/orders/{}/item-cancellations", order.id))
+        .acting_as(&b.cashier)
+        .json(json!({
+            "item_id": items[1].id,
+            "reason": "Erreur",
+            "approver_id": manager.id,
+            "pin": PIN,
+        }))
+        .await
+        .assert_redirect();
+    app.post(format!("/orders/{}/payments", order.id))
+        .acting_as(&b.cashier)
+        .json(json!({ "payments": [{ "method": "cash", "amount_xaf": 3_000 }] }))
+        .await
+        .assert_redirect();
+
+    // Second order: 2 × Brochette (4 000) paid — should rank above Régab (3 000).
+    app.post(format!("/establishments/{}/orders", b.establishment.id))
+        .acting_as(&b.cashier)
+        .json(json!({
+            "offline_client_id": str::uuid(),
+            "lines": [{ "product_id": b.brochette.id, "quantity": 2 }],
+        }))
+        .await
+        .assert_redirect();
+    let second = orders_of(&b.establishment).await?.pop().unwrap();
+    app.post(format!("/orders/{}/payments", second.id))
+        .acting_as(&b.cashier)
+        .json(json!({ "payments": [{ "method": "cash", "amount_xaf": 4_000 }] }))
+        .await
+        .assert_redirect();
+
+    app.get("/reports")
+        .acting_as(&a.owner)
+        .await
+        .assert_inertia()
+        .has_count("top_products", 2)
+        .equals("top_products.0.name", b.brochette.name.clone())
+        .equals("top_products.0.quantity", 2)
+        .equals("top_products.0.revenue_xaf", 4_000)
+        .equals("top_products.1.name", b.regab.name.clone())
+        .equals("top_products.1.quantity", 2)
+        .equals("top_products.1.revenue_xaf", 3_000);
+
+    app.get("/reports")
+        .acting_as(&other.owner)
+        .await
+        .assert_inertia()
+        .has_count("top_products", 0);
+
+    Ok(())
+}

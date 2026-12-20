@@ -124,7 +124,8 @@ export function CorrectionDialog({ ticket, correction, approvers, onClose }: Pro
                     </legend>
                     {approvers.length === 0 ? (
                         <p className="text-sm text-warning-ink">
-                            Aucun gérant n'a encore de code PIN : le propriétaire peut en attribuer un depuis l'équipe.
+                            Aucun gérant n'a encore de code secret : le propriétaire peut en attribuer un depuis
+                            l'équipe.
                         </p>
                     ) : (
                         <>
@@ -143,7 +144,7 @@ export function CorrectionDialog({ ticket, correction, approvers, onClose }: Pro
                                 </select>
                             </label>
                             <label className="flex flex-col gap-1.5 text-sm font-medium">
-                                Code PIN
+                                Code secret du gérant
                                 <input
                                     type="password"
                                     inputMode="numeric"

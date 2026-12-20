@@ -9,12 +9,12 @@ import PilotageLayout from '@/layouts/PilotageLayout';
 export default function SelectEstablishment() {
     return (
         <>
-            <Head title="Ardoises" />
+            <Head title="Crédits clients" />
             <PageHeader
-                title="Ardoises"
-                description="Chaque établissement suit les ardoises de ses clients. Choisissez l'établissement à consulter."
+                title="Crédits clients"
+                description="Chaque établissement suit les carnets de crédit de ses clients. Choisissez l'établissement à consulter."
             />
-            <SitePicker emptyHint="Ouvrez d'abord un établissement pour suivre ses ardoises." />
+            <SitePicker emptyHint="Ouvrez d'abord un établissement pour suivre ses crédits clients." />
         </>
     );
 }
