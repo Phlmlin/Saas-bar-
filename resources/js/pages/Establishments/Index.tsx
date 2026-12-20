@@ -38,7 +38,7 @@ export default function EstablishmentsIndex({ establishments, plan }: Props) {
             <Head title="Établissements" />
             <PageHeader
                 title="Établissements"
-                description="Les sites de votre organisation."
+                description="Les sites de votre entreprise."
                 actions={
                     plan && (
                         <Badge tone={plan.used >= plan.max ? 'warning' : 'neutral'}>

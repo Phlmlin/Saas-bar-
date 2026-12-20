@@ -9,6 +9,9 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         laravel::abort!(404);
     };
     let organization = Organization::find_or_fail(organization_id).await?;
+    if !user.is_owner() && !organization.is_suspended() {
+        laravel::abort!(403, "Seul le propriétaire peut consulter l'abonnement.");
+    }
     let subscription = Subscription::query()
         .filter(Subscription::organization_id.eq(organization_id))
         .with(Subscription::plan)

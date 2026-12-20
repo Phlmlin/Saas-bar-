@@ -21,7 +21,7 @@ import {
 
 export const product = {
     name: 'Green',
-    tagline: 'Gestion de bars et restaurants',
+    tagline: 'Gestion simple de bars, maquis et restaurants',
     publisher: 'Digital Green',
 };
 
@@ -38,8 +38,8 @@ export const demoHref = `https://wa.me/${contact.whatsapp}?text=${encodeURICompo
 )}`;
 
 export const hero = {
-    title: 'Pilotez vos bars et restaurants à distance, sans coulage',
-    lead: 'Une caisse rapide pour vos équipes, et pour vous un suivi en temps réel des ventes, de la caisse et des stocks de chaque établissement, où que vous soyez.',
+    title: 'Gardez la main sur vos bars, même quand vous n’y êtes pas',
+    lead: 'Une caisse rapide pour votre équipe au comptoir, et pour vous un suivi clair des recettes, des stocks et des manquants de chaque bar, directement depuis votre téléphone.',
 };
 
 export interface Point {
@@ -51,18 +51,18 @@ export interface Point {
 export const problems: Point[] = [
     {
         icon: TrendingDown,
-        title: 'Des pertes invisibles',
-        text: 'Bouteilles offertes, verres mal servis, casse non déclarée : le stock fond sans que personne ne sache pourquoi.',
+        title: 'Des bouteilles qui disparaissent',
+        text: 'Boissons offertes sans accord, casse non déclarée, verres trop remplis : le stock baisse sans que la caisse suive.',
     },
     {
         icon: Calculator,
-        title: 'Des écarts de caisse',
-        text: 'Le soir, le compte ne tombe pas juste et il est impossible de savoir à quel moment la différence est apparue.',
+        title: 'Des manquants le soir',
+        text: 'À la fermeture, le compte ne tombe pas juste et personne ne sait dire quand ni pourquoi l’argent manque.',
     },
     {
         icon: MapPinOff,
-        title: 'Aucun suivi à distance',
-        text: 'Dès que vous quittez l’établissement, vous ne voyez plus ce qui se vend, ni qui encaisse quoi.',
+        title: 'Aucune vue à distance',
+        text: 'Dès que vous sortez du bar, vous devez attendre un appel ou un cahier papier pour savoir ce qui se vend.',
     },
 ];
 
@@ -70,64 +70,64 @@ export const features: Point[] = [
     {
         icon: Receipt,
         title: 'Caisse rapide et vente au verre',
-        text: 'Commandes en quelques touches, paiement espèces, Airtel Money, Moov Money ou carte, et vente à la bouteille ou au verre.',
+        text: 'Prise de commande en quelques touches, paiement espèces, Airtel Money, Moov Money ou carte, à la bouteille comme au verre.',
     },
     {
         icon: EyeOff,
-        title: 'Clôture de caisse à l’aveugle',
-        text: 'Le caissier compte sans voir le montant attendu. L’écart est calculé par le serveur et vous est remonté.',
+        title: 'Comptage libre à la fermeture',
+        text: 'Le caissier compte ses billets sans voir la somme attendue. Green calcule le manquant ou le surplus et vous prévient aussitôt.',
     },
     {
         icon: ShieldCheck,
-        title: 'Anti-coulage',
-        text: 'Annulations et remises validées par le PIN du gérant, et chaque action sensible inscrite dans un journal non modifiable.',
+        title: 'Contrôle des pertes et vols',
+        text: 'Toute annulation ou remise demande le code secret du gérant. Chaque geste sensible reste inscrit dans l’historique non modifiable.',
     },
     {
         icon: Boxes,
-        title: 'Stocks et alertes de seuil',
-        text: 'Entrées par casier, pertes, inventaire à l’aveugle, et une alerte dès qu’un produit passe sous son seuil.',
+        title: 'Stocks et casiers suivis',
+        text: 'Entrées par casier ou carton, pertes déclarées, comptage libre de la réserve et alerte « stock faible — à recommander ».',
     },
     {
         icon: NotebookPen,
-        title: 'Ardoises clients',
-        text: 'Crédit client avec plafond, remboursements tracés et solde toujours à jour pour chaque habitué.',
+        title: 'Carnets de crédit clients',
+        text: 'Suivi clair des habitués avec plafond autorisé, remboursements enregistrés et blocage automatique si le plafond est dépassé.',
     },
     {
         icon: FileChartColumn,
-        title: 'Bilans et export',
-        text: 'Chiffre d’affaires par jour, par moyen de paiement et par établissement, exportable en CSV pour votre comptable.',
+        title: 'Bilans et export comptable',
+        text: 'Recettes par jour, par moyen de paiement et par bar, meilleurs produits et export CSV prêt pour votre comptable.',
     },
 ];
 
 export const multiSite = {
-    title: 'Tous vos établissements sur un seul écran',
-    text: 'Passez de « Tous mes établissements » à un bar précis en un geste. Ventes, caisses ouvertes et alertes arrivent en direct, depuis votre téléphone comme depuis un ordinateur.',
+    title: 'Tous vos bars réunis dans un seul espace patron',
+    text: 'Passez de « Tous mes bars » à un établissement précis en un geste. Recettes, services en cours et alertes remontent sur téléphone comme sur ordinateur.',
     points: [
-        'Chiffre d’affaires du jour consolidé et par site',
-        'Caisses ouvertes et écarts de clôture',
-        'Alertes de stock et d’ardoise en temps réel',
-        'Gérants et employés avec des droits limités à leur site',
+        'Recettes du jour regroupées et détaillées par bar',
+        'Services ouverts et manquants ou surplus à la fermeture',
+        'Alertes stock faible et dépassement de crédit en direct',
+        'Équipe avec des droits limités à son propre établissement',
     ],
 };
 
 export const offline = {
-    title: 'Ça marche même sans réseau',
-    text: 'Pendant une coupure internet, la caisse continue d’ouvrir les commandes : elles sont gardées sur l’appareil et envoyées automatiquement dès le retour du réseau, sans doublon. Les encaissements, les tournées ajoutées et les corrections, eux, attendent le retour du réseau.',
+    title: 'La salle continue même si le réseau coupe',
+    text: 'Pendant une coupure internet, seule l’ouverture de nouvelles commandes fonctionne hors ligne : elles sont gardées sur l’appareil et envoyées une seule fois au retour du réseau. Les encaissements, les tournées ajoutées et les corrections attendent le retour de la connexion.',
     steps: [
         {
             icon: WifiOff,
-            title: 'Coupure détectée',
-            text: 'Un indicateur prévient l’équipe que la caisse travaille hors ligne.',
+            title: 'Coupure signalée',
+            text: 'Un voyant clair prévient le serveur et le caissier que l’appareil travaille hors ligne.',
         },
         {
             icon: Receipt,
-            title: 'Commandes gardées',
-            text: 'Les nouvelles commandes sont enregistrées sur l’appareil. Encaissements et corrections attendent le réseau.',
+            title: 'Nouvelles commandes gardées',
+            text: 'Les tickets créés restent en sécurité sur l’appareil. Encaissements et corrections attendent le réseau.',
         },
         {
             icon: RefreshCw,
-            title: 'Synchronisation',
-            text: 'Tout repart au serveur au retour du réseau, une seule fois.',
+            title: 'Envoi automatique',
+            text: 'Dès que la connexion revient, tout est transmis au serveur sans créer de doublon.',
         },
     ],
 };
@@ -147,18 +147,23 @@ export const plans: Plan[] = [
         name: 'Solo',
         priceMonthlyXaf: 15_000, // TODO: tarif provisoire
         priceYearlyXaf: 150_000, // TODO: tarif provisoire
-        audience: 'Pour un bar ou un maquis',
-        features: ['1 établissement', 'Caisse, tables et stocks', 'Clôture à l’aveugle', 'Ardoises clients'],
+        audience: 'Pour un bar, un snack ou un maquis',
+        features: [
+            '1 établissement',
+            'Caisse, tables et stocks par casier',
+            'Comptage libre à la fermeture',
+            'Carnets de crédit clients',
+        ],
     },
     {
         name: 'Multi-Bars',
         priceMonthlyXaf: 35_000, // TODO: tarif provisoire
         priceYearlyXaf: 350_000, // TODO: tarif provisoire
-        audience: 'Pour un propriétaire de plusieurs sites',
+        audience: 'Pour gérer plusieurs établissements',
         features: [
             'Jusqu’à 3 établissements',
             'Tout le forfait Solo',
-            'Tableau de bord consolidé',
+            'Espace patron consolidé',
             'Bilans et export CSV',
         ],
         highlighted: true,
@@ -167,11 +172,11 @@ export const plans: Plan[] = [
         name: 'Groupe',
         priceMonthlyXaf: 75_000, // TODO: tarif provisoire
         priceYearlyXaf: 750_000, // TODO: tarif provisoire
-        audience: 'Pour les groupes et les franchises',
+        audience: 'Pour les réseaux et grandes enseignes',
         features: [
             'Jusqu’à 10 établissements',
             'Tout le forfait Multi-Bars',
-            'Accompagnement à la mise en route',
+            'Accompagnement au démarrage',
             'Support prioritaire',
         ],
     },
@@ -179,33 +184,33 @@ export const plans: Plan[] = [
 
 export const billing = {
     trial: 'Essai gratuit de 14 jours, sans engagement.', // TODO: durée d'essai provisoire
-    methods: 'Abonnement réglé par Airtel Money, Moov Money ou virement bancaire.',
+    methods: 'Abonnement réglé par Airtel Money, Moov Money, virement bancaire ou espèces.',
 };
 
 export const faq = [
     {
-        question: 'Mes données sont-elles en sécurité ?',
-        answer: 'Chaque organisation est isolée au niveau de la base de données : un établissement ne peut jamais lire les données d’un autre. Les mots de passe et les PIN ne sont jamais stockés en clair, et les actions sensibles sont journalisées.',
+        question: 'Mes données sont-elles bien séparées des autres bars ?',
+        answer: 'Oui. Chaque entreprise est strictement isolée dans la base de données : personne ne peut lire les chiffres d’un autre client. Les mots de passe et codes secrets ne sont jamais enregistrés en clair.',
     },
     {
-        question: 'De quel matériel ai-je besoin ?',
-        answer: 'Un téléphone Android, une tablette ou un ordinateur avec un navigateur récent suffit. Aucune installation de logiciel n’est nécessaire.',
+        question: 'Quel matériel faut-il acheter ?',
+        answer: 'Un téléphone Android, une tablette ou un ordinateur avec un navigateur récent suffit. Rien de lourd à installer.',
     },
     {
-        question: 'Comment se passe la mise en route ?',
-        answer: 'Nous créons votre compte, vous saisissez votre carte et vos stocks de départ, puis nous formons vos équipes. Comptez une journée pour un établissement.',
+        question: 'Comment démarre-t-on concrètement ?',
+        answer: 'Nous créons votre compte, vous renseignez votre carte, vos prix en FCFA et vos casiers en stock, puis nous formons l’équipe. Comptez une journée pour un bar.',
     },
     {
-        question: 'Que se passe-t-il pendant une coupure internet ?',
-        answer: 'Seule l’ouverture de nouvelles commandes fonctionne sans réseau : elles sont gardées sur l’appareil puis envoyées une seule fois au retour de la connexion. Les encaissements, les tournées ajoutées à une commande et les corrections (annulations, remises) attendent le retour du réseau.',
+        question: 'Que se passe-t-il quand internet coupe en plein service ?',
+        answer: 'Seule l’ouverture de nouvelles commandes fonctionne sans réseau : elles sont gardées sur l’appareil puis envoyées une seule fois au retour de la connexion. Les encaissements, les tournées ajoutées à une commande et les corrections attendent le retour du réseau.',
     },
     {
-        question: 'Mes clients peuvent-ils payer en ligne ?',
-        answer: 'Non. Vos clients paient sur place comme d’habitude ; la caisse enregistre seulement le moyen utilisé pour que vos comptes soient justes.',
+        question: 'Les clients paient-ils dans l’application ?',
+        answer: 'Non. Ils paient sur place comme d’habitude (espèces, Airtel Money, Moov Money, carte ou crédit client) ; la caisse enregistre seulement le moyen utilisé pour que vos comptes tombent juste.',
     },
     {
-        question: 'Que se passe-t-il si je ne renouvelle pas mon abonnement ?',
-        answer: 'Vous gardez trois jours de grâce, puis le compte passe en lecture seule : vos données restent consultables et rien n’est supprimé.',
+        question: 'Et si je tarde à renouveler mon abonnement ?',
+        answer: 'Vous bénéficiez de trois jours de grâce, puis le compte passe en lecture seule : vos données restent consultables et rien n’est perdu.',
     },
 ];
 

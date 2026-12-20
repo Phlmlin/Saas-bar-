@@ -59,6 +59,7 @@ pub async fn show(
         .map(|site| Line::new(site.name.clone(), by_site.get(&site.id).cloned().unwrap_or_default()))
         .collect();
     let totals = Line::new("Total".to_owned(), report.totals());
+    let top_products = reports::top_products(&ids, from, to, 10).await?;
 
     Ok(inertia::render(
         "Reports/Show",
@@ -70,6 +71,7 @@ pub async fn show(
             days,
             "sites" => site_lines,
             totals,
+            top_products,
             "max_days" => MAX_DAYS,
         },
     ))

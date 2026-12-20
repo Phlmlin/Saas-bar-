@@ -41,7 +41,7 @@ export default function UserShow({ user, has_pin, can_manage_pin }: Props) {
                     { label: 'Téléphone', value: user.phone },
                     { label: 'Établissement', value: site?.name ?? (user.role === 'owner' ? 'Tous' : null) },
                     {
-                        label: 'Code PIN',
+                        label: 'Code secret',
                         value: (
                             <Badge tone={has_pin ? 'success' : 'neutral'}>{has_pin ? 'Défini' : 'Non défini'}</Badge>
                         ),
@@ -57,7 +57,7 @@ function PinPanel({ userId, hasPin }: { userId: number; hasPin: boolean }) {
     return (
         <Card className="flex flex-col gap-4 p-5">
             <div className="flex flex-col gap-1">
-                <h2 className="text-base font-semibold text-ink">Code PIN</h2>
+                <h2 className="text-base font-semibold text-ink">Code secret du gérant</h2>
                 <p className="text-sm text-ink-muted">
                     4 à 6 chiffres, pour changer d'utilisateur en caisse et valider les opérations sensibles. Le code
                     est conservé sous forme hachée : il ne peut plus être affiché, seulement remplacé.
@@ -84,7 +84,7 @@ function PinPanel({ userId, hasPin }: { userId: number; hasPin: boolean }) {
                 <Form action={`/users/${userId}/pin`} method="delete">
                     {({ processing }) => (
                         <Button type="submit" variant="ghost" size="sm" icon={Trash2} disabled={processing}>
-                            Retirer le code PIN
+                            Retirer le code secret
                         </Button>
                     )}
                 </Form>

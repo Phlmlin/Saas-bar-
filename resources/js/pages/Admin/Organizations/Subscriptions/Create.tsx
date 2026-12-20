@@ -97,7 +97,11 @@ export default function SubscriptionCreate({ organization, plans, subscription, 
             />
             {plans.length === 0 ? (
                 <Banner tone="warning">
-                    Aucun forfait actif : créez ou réactivez un forfait avant de valider un paiement.
+                    Aucun forfait actif :{' '}
+                    <Link href="/admin/plans" className="font-medium text-primary underline">
+                        gérez les forfaits
+                    </Link>{' '}
+                    pour en créer ou en réactiver un avant de valider un paiement.
                 </Banner>
             ) : (
                 <Card className="p-5">

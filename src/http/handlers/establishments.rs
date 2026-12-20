@@ -32,6 +32,8 @@ pub struct UpdateEstablishment {
 }
 
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    laravel::abort_unless(user.is_owner(), 403)?;
+
     let establishments = Establishment::query()
         .filter(Establishment::visible_to(&user))
         .order_by(Establishment::name.asc())

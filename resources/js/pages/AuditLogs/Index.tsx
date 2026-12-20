@@ -24,10 +24,10 @@ interface Props {
 export default function AuditLogsIndex({ entries, establishments, selected_establishment_id }: Props) {
     return (
         <>
-            <Head title="Journal anti-coulage" />
+            <Head title="Historique des actions sensibles" />
             <PageHeader
-                title="Journal anti-coulage"
-                description="Annulations, remises, tickets supprimés, écarts de caisse et codes PIN refusés, du plus récent au plus ancien. Ce journal ne peut être ni modifié ni effacé."
+                title="Historique des actions sensibles"
+                description="Annulations, remises, tickets supprimés, manquants ou surplus et codes secrets refusés, du plus récent au plus ancien. Cet historique ne peut être ni modifié ni effacé."
             />
             {establishments.length > 1 && (
                 <label className="flex max-w-xs flex-col gap-1.5 text-sm font-medium">
@@ -51,7 +51,7 @@ export default function AuditLogsIndex({ entries, establishments, selected_estab
             {entries.length === 0 ? (
                 <Card>
                     <EmptyState icon={ShieldAlert} title="Aucun événement">
-                        Les annulations, remises et écarts de caisse s'inscriront ici automatiquement.
+                        Les annulations, remises et manquants ou surplus s'inscriront ici automatiquement.
                     </EmptyState>
                 </Card>
             ) : (

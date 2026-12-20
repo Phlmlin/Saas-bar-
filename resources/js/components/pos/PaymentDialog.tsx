@@ -219,7 +219,7 @@ function MethodPicker({
                     title={
                         tabsAvailable
                             ? undefined
-                            : "Aucune ardoise ouverte : le gérant en ouvre depuis l'écran Ardoises."
+                            : "Aucun crédit client ouvert : le gérant en ouvre depuis l'écran Crédits clients."
                     }
                     onClick={() => onChange('tab')}
                     className={cx(
@@ -229,7 +229,7 @@ function MethodPicker({
                             : 'border-line-strong bg-surface text-ink-muted hover:text-ink disabled:hover:text-ink-muted',
                     )}
                 >
-                    Ardoise
+                    Crédit client
                 </button>
             </div>
         </fieldset>
@@ -279,7 +279,7 @@ function TabSection({
     return (
         <div className="flex flex-col gap-3">
             <label className="flex flex-col gap-1.5 text-sm font-medium">
-                Ardoise du client
+                Carnet de crédit du client
                 <select
                     value={tab.id}
                     onChange={(event) => onChange(Number(event.target.value))}
@@ -310,7 +310,8 @@ function TabSection({
                     </legend>
                     {approvers.length === 0 ? (
                         <p className="text-sm text-warning-ink">
-                            Aucun gérant n'a encore de code PIN : le propriétaire peut en attribuer un depuis l'équipe.
+                            Aucun gérant n'a encore de code secret : le propriétaire peut en attribuer un depuis
+                            l'équipe.
                         </p>
                     ) : (
                         <div className="flex flex-wrap gap-3">
@@ -329,7 +330,7 @@ function TabSection({
                                 </select>
                             </label>
                             <label className="flex flex-col gap-1.5 text-sm font-medium">
-                                Code PIN
+                                Code secret du gérant
                                 <input
                                     type="password"
                                     inputMode="numeric"

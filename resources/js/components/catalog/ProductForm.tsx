@@ -80,7 +80,7 @@ export function ProductForm({ action, method, categories, stockUnits, product }:
                         ))}
                     </SelectField>
                     <Field
-                        label="Code article"
+                        label="Code produit"
                         name="sku"
                         defaultValue={product?.sku ?? ''}
                         error={errors.sku}
@@ -100,7 +100,7 @@ export function ProductForm({ action, method, categories, stockUnits, product }:
                         ))}
                     </SelectField>
                     <Field
-                        label="Conditionnement d'achat"
+                        label="Casier / carton"
                         name="pack_size"
                         type="number"
                         inputMode="numeric"
@@ -127,7 +127,7 @@ export function ProductForm({ action, method, categories, stockUnits, product }:
                         className="tabular-nums"
                     />
                     <Field
-                        label="Seuil d'alerte"
+                        label="Stock faible — à recommander"
                         name="alert_threshold"
                         type="number"
                         inputMode="decimal"
@@ -136,7 +136,7 @@ export function ProductForm({ action, method, categories, stockUnits, product }:
                         required
                         defaultValue={product?.alert_threshold ?? '0'}
                         error={errors.alert_threshold}
-                        hint="Stock en dessous duquel le produit est signalé."
+                        hint="Niveau de stock en dessous duquel le produit est signalé."
                         className="tabular-nums"
                     />
                     {product && (

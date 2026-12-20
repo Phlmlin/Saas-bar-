@@ -8,6 +8,8 @@ import {
     CreditCard,
     LayoutDashboard,
     NotebookPen,
+    Package,
+    ScrollText,
     ShieldAlert,
     Landmark,
     Store,
@@ -24,46 +26,110 @@ export interface NavItem {
     icon: LucideIcon;
 }
 
+export interface NavGroup {
+    title: string | null;
+    items: NavItem[];
+}
+
 /**
- * The menu each role sees. It only hides what a role cannot use: the server checks every
- * route on its own.
+ * The menu each role sees, grouped by area of work. It only hides what a role cannot use:
+ * the server checks every route on its own.
  */
-export function navigationFor(user: AuthUser, tenant: Tenant | null): NavItem[] {
+export function navigationFor(user: AuthUser, tenant: Tenant | null): NavGroup[] {
     switch (user.role) {
         case 'super_admin':
             return [
-                { label: "Vue d'ensemble", href: '/admin', icon: LayoutDashboard },
-                { label: 'Organisations', href: '/admin/organizations', icon: Landmark },
+                {
+                    title: null,
+                    items: [{ label: "Vue d'ensemble", href: '/admin', icon: LayoutDashboard }],
+                },
+                {
+                    title: 'Clients',
+                    items: [
+                        { label: 'Organisations', href: '/admin/organizations', icon: Landmark },
+                        { label: 'Forfaits', href: '/admin/plans', icon: Package },
+                    ],
+                },
+                {
+                    title: 'Contrôle',
+                    items: [{ label: 'Journal plateforme', href: '/admin/audit-logs', icon: ScrollText }],
+                },
             ];
         case 'owner':
             return [
-                { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
-                { label: 'Établissements', href: '/establishments', icon: Store },
-                { label: 'Équipe', href: '/users', icon: Users },
-                { label: 'Catalogue', href: '/catalog', icon: BookOpen },
-                { label: 'Stocks', href: '/stock', icon: Warehouse },
-                { label: 'Tables', href: '/tables', icon: Armchair },
-                { label: 'Caisses', href: '/shifts', icon: Banknote },
-                { label: 'Ardoises', href: '/customer-tabs', icon: NotebookPen },
-                { label: 'Bilans', href: '/reports', icon: ChartColumn },
-                { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
-                { label: 'Organisation', href: '/organization', icon: Building2 },
-                { label: 'Abonnement', href: '/subscription', icon: CreditCard },
+                {
+                    title: null,
+                    items: [{ label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard }],
+                },
+                {
+                    title: 'Service',
+                    items: [
+                        { label: 'Caisses', href: '/shifts', icon: Banknote },
+                        { label: 'Tables', href: '/tables', icon: Armchair },
+                        { label: 'Crédits clients', href: '/customer-tabs', icon: NotebookPen },
+                    ],
+                },
+                {
+                    title: 'Produits',
+                    items: [
+                        { label: 'Catalogue', href: '/catalog', icon: BookOpen },
+                        { label: 'Stocks', href: '/stock', icon: Warehouse },
+                    ],
+                },
+                {
+                    title: 'Contrôle',
+                    items: [
+                        { label: 'Bilans', href: '/reports', icon: ChartColumn },
+                        { label: 'Actions sensibles', href: '/audit-logs', icon: ShieldAlert },
+                    ],
+                },
+                {
+                    title: 'Administration',
+                    items: [
+                        { label: 'Établissements', href: '/establishments', icon: Store },
+                        { label: 'Équipe', href: '/users', icon: Users },
+                        { label: 'Entreprise', href: '/organization', icon: Building2 },
+                        { label: 'Abonnement', href: '/subscription', icon: CreditCard },
+                    ],
+                },
             ];
         case 'manager': {
             const site = tenant?.current_establishment_id;
             return [
-                { label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard },
-                ...(site ? [{ label: 'Mon établissement', href: `/establishments/${site}`, icon: Store }] : []),
-                { label: 'Équipe', href: '/users', icon: Users },
-                { label: 'Catalogue', href: '/catalog', icon: BookOpen },
-                { label: 'Stocks', href: '/stock', icon: Warehouse },
-                { label: 'Tables', href: '/tables', icon: Armchair },
-                { label: 'Caisses', href: '/shifts', icon: Banknote },
-                { label: 'Ardoises', href: '/customer-tabs', icon: NotebookPen },
-                { label: 'Bilans', href: '/reports', icon: ChartColumn },
-                { label: 'Journal', href: '/audit-logs', icon: ShieldAlert },
-                { label: 'Bar et cuisine', href: '/preparation', icon: ChefHat },
+                {
+                    title: null,
+                    items: [{ label: 'Tableau de bord', href: '/dashboard', icon: LayoutDashboard }],
+                },
+                {
+                    title: 'Service',
+                    items: [
+                        { label: 'Caisses', href: '/shifts', icon: Banknote },
+                        { label: 'Tables', href: '/tables', icon: Armchair },
+                        { label: 'Crédits clients', href: '/customer-tabs', icon: NotebookPen },
+                        { label: 'Bar et cuisine', href: '/preparation', icon: ChefHat },
+                    ],
+                },
+                {
+                    title: 'Produits',
+                    items: [
+                        { label: 'Catalogue', href: '/catalog', icon: BookOpen },
+                        { label: 'Stocks', href: '/stock', icon: Warehouse },
+                    ],
+                },
+                {
+                    title: 'Contrôle',
+                    items: [
+                        { label: 'Bilans', href: '/reports', icon: ChartColumn },
+                        { label: 'Actions sensibles', href: '/audit-logs', icon: ShieldAlert },
+                    ],
+                },
+                {
+                    title: 'Administration',
+                    items: [
+                        ...(site ? [{ label: 'Mon établissement', href: `/establishments/${site}`, icon: Store }] : []),
+                        { label: 'Équipe', href: '/users', icon: Users },
+                    ],
+                },
             ];
         }
         default:

@@ -20,10 +20,10 @@ interface Organization {
 export default function OrganizationShow({ organization }: { organization: Organization }) {
     return (
         <>
-            <Head title="Organisation" />
+            <Head title="Entreprise" />
             <PageHeader
                 title={organization.name}
-                description="Informations de l'organisation"
+                description="Informations de votre entreprise"
                 actions={<Badge tone={statusTones[organization.status]}>{statusLabels[organization.status]}</Badge>}
             />
             <DetailList

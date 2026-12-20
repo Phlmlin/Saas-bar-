@@ -171,6 +171,43 @@ pub async fn report(sites: &[i64], from: Date, to: Date) -> laravel::Result<Repo
     Ok(Report { lines })
 }
 
+/// One product line in the top products ranking over a period.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, db::FromRow)]
+pub struct TopProduct {
+    pub name: String,
+    pub quantity: i64,
+    pub revenue_xaf: i64,
+}
+
+/// The best-selling products of `sites` over bills paid from `from` to `to`, excluding cancelled lines.
+pub async fn top_products(sites: &[i64], from: Date, to: Date, limit: i64) -> laravel::Result<Vec<TopProduct>> {
+    if sites.is_empty() || limit <= 0 {
+        return Ok(Vec::new());
+    }
+    let start = start_of(from)?;
+    let end = start_of(to.tomorrow()?)?;
+
+    db::query!(
+        "SELECT products.name AS name,
+                SUM(order_items.quantity)::bigint AS quantity,
+                SUM(order_items.total_xaf)::bigint AS revenue_xaf
+         FROM order_items
+         JOIN orders ON orders.id = order_items.order_id
+         JOIN (SELECT order_id, MIN(created_at) AS paid_at FROM payments GROUP BY order_id) AS paid
+           ON paid.order_id = orders.id
+         JOIN products ON products.id = order_items.product_id
+         WHERE orders.establishment_id IN ({...sites})
+           AND paid.paid_at >= {start}
+           AND paid.paid_at < {end}
+           AND order_items.prep_status <> 'cancelled'
+         GROUP BY products.name
+         ORDER BY revenue_xaf DESC, quantity DESC, products.name ASC
+         LIMIT {limit}"
+    )
+    .select_as()
+    .await
+}
+
 /// Today in Gabon.
 pub fn today() -> laravel::Result<Date> {
     Ok(laravel::now().in_tz(TIMEZONE)?.date())

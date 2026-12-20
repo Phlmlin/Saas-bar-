@@ -96,12 +96,14 @@ async fn a_manager_only_reaches_their_own_establishment(app: Application) -> lar
     let sister_bar = establishment_of(&a.organization).await?;
     let manager = staff(&a.establishment, Role::Manager).await?;
 
-    app.get("/establishments")
+    app.get("/establishments").acting_as(&manager).await.assert_forbidden();
+
+    app.get(format!("/establishments/{}", a.establishment.id))
         .acting_as(&manager)
         .await
         .assert_inertia()
-        .has_count("establishments", 1)
-        .equals("establishments.0.id", a.establishment.id);
+        .component("Establishments/Show")
+        .equals("establishment.id", a.establishment.id);
 
     app.get(format!("/establishments/{}", sister_bar.id))
         .acting_as(&manager)
@@ -129,6 +131,13 @@ async fn field_staff_cannot_modify_their_establishment(app: Application) -> lara
 
     for role in [Role::Cashier, Role::Server, Role::Bar, Role::Kitchen] {
         let member = staff(&a.establishment, role).await?;
+
+        app.get("/establishments").acting_as(&member).await.assert_forbidden();
+
+        app.get(format!("/establishments/{}", a.establishment.id))
+            .acting_as(&member)
+            .await
+            .assert_forbidden();
 
         app.patch(format!("/establishments/{}", a.establishment.id))
             .acting_as(&member)

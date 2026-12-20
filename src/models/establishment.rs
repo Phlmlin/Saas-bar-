@@ -4,6 +4,7 @@ use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::actions::establishments;
+use crate::models::organization::gabon_phone;
 use crate::models::{Organization, User};
 
 #[model]
@@ -54,10 +55,12 @@ pub struct EstablishmentPolicy;
 #[policy]
 impl EstablishmentPolicy {
     pub fn view(user: &User, establishment: &Establishment) -> Access {
-        if establishment.is_visible_to(user) {
+        if !establishment.is_visible_to(user) {
+            Access::deny_as_not_found()
+        } else if user.is_owner() || user.manages(establishment.id) {
             Access::allow()
         } else {
-            Access::deny_as_not_found()
+            Access::deny("Vous ne pouvez pas consulter cet établissement.")
         }
     }
 
@@ -97,7 +100,7 @@ impl EstablishmentFactory {
             name: fake.company(),
             city: fake.city(),
             address: fake.street_address(),
-            phone: fake.phone_number(),
+            phone: gabon_phone(fake),
         })
     }
 }

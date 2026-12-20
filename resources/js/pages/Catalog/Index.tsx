@@ -66,6 +66,7 @@ export default function CatalogIndex({ establishment, categories, products }: Pr
                                 <Th>Catégorie</Th>
                                 <Th className="text-right">Prix de vente</Th>
                                 <Th className="text-right">Coût</Th>
+                                <Th className="text-right">Marge</Th>
                                 <Th>Destination</Th>
                                 <Th className="text-right">Stock</Th>
                                 <Th>État</Th>
@@ -95,6 +96,8 @@ function ProductRow({ product, category }: { product: Product; category: string 
     const threshold = Number(product.alert_threshold);
     const low = threshold > 0 && Number(product.stock_quantity) <= threshold;
     const unit = stockUnitLabels[product.stock_unit] ?? product.stock_unit;
+    const marginXaf = product.sale_price_xaf - product.cost_price_xaf;
+    const marginPct = product.sale_price_xaf > 0 ? Math.round((marginXaf * 100) / product.sale_price_xaf) : null;
 
     return (
         <Tr>
@@ -110,6 +113,10 @@ function ProductRow({ product, category }: { product: Product; category: string 
             <Td className="text-right whitespace-nowrap tabular-nums">{formatXaf(product.sale_price_xaf)}</Td>
             <Td className="text-right whitespace-nowrap text-ink-muted tabular-nums">
                 {formatXaf(product.cost_price_xaf)}
+            </Td>
+            <Td className="text-right whitespace-nowrap tabular-nums">
+                <span className={cx(marginXaf < 0 && 'text-danger-ink')}>{formatXaf(marginXaf)}</span>
+                {marginPct !== null && <span className="ml-1 text-xs text-ink-subtle">({marginPct} %)</span>}
             </Td>
             <Td className="text-ink-muted">{destinationLabels[product.destination]}</Td>
             <Td className="text-right tabular-nums">

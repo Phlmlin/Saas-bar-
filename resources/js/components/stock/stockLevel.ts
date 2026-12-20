@@ -22,7 +22,7 @@ export function stockLevel(product: Pick<Product, 'stock_quantity' | 'alert_thre
 
 export const stockLevelBadges: Record<StockLevel, { tone: Tone; label: string }> = {
     out: { tone: 'danger', label: 'Rupture' },
-    low: { tone: 'warning', label: 'Sous le seuil' },
+    low: { tone: 'warning', label: 'À recommander' },
     empty: { tone: 'neutral', label: 'Vide' },
     ok: { tone: 'success', label: 'Disponible' },
 };
